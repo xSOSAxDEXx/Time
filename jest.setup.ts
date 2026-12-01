@@ -83,6 +83,19 @@ jest.mock('expo-sharing', () => {
   };
 });
 
+// expo-mail-composer: records each email opened. `__composed` holds the options.
+jest.mock('expo-mail-composer', () => {
+  const composed: unknown[] = [];
+  return {
+    __composed: composed,
+    isAvailableAsync: async () => true,
+    composeAsync: async (options: unknown) => {
+      composed.push(options);
+      return { status: 'sent' };
+    },
+  };
+});
+
 // expo-notifications: records what's scheduled. Tests set `__permission`
 // ('granted' | 'undetermined' | 'denied') and read `__scheduled` (id → request).
 jest.mock('expo-notifications', () => {
@@ -107,6 +120,7 @@ jest.mock('expo-notifications', () => {
     setNotificationCategoryAsync: async () => null,
     dismissNotificationAsync: async () => {},
     getLastNotificationResponseAsync: async () => null,
+    clearLastNotificationResponse: () => {},
     addNotificationResponseReceivedListener: () => ({ remove: () => {} }),
     setNotificationChannelAsync: async () => null,
     getPermissionsAsync: async () => result(state.permission),

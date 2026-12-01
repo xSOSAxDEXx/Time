@@ -131,6 +131,19 @@ remote or time off, and it's cancelled when you clock out. On Android it
 works with the app closed. On the web it only works while the page is
 open, and also shows as a banner on the Week screen.
 
+### Weekly summary email
+
+Settings → **Weekly summary email**. Turn on **Weekly summary on Fridays**
+and type the address under **Send it to** (yours, or a manager's). Each
+Friday when you clock out, or at 6 PM if you haven't, a notification says
+**Your week's summary is ready**. Tap it: your email app opens with the
+summary filled in. Check it and tap Send. Nothing is sent without you.
+
+The summary lists the week's hours, days worked, time off and miles, then
+each day: where, when, how long, breaks (with their times), drives and
+your comment. **Email this week's summary** sends it any time. On the web
+there's no Friday notification, so use that button.
+
 ---
 
 ## 4. Breaks

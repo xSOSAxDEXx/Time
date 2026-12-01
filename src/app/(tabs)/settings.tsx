@@ -14,6 +14,7 @@ import { ListEditor } from '@/components/ListEditor';
 import { NumberField } from '@/components/NumberField';
 import { ReminderSection } from '@/components/ReminderSection';
 import { Screen } from '@/components/Screen';
+import { SummarySection } from '@/components/SummarySection';
 import { Labeled, Section, SectionPositions } from '@/components/Section';
 import { SwitchRow } from '@/components/SwitchRow';
 import { TextField } from '@/components/TextField';
@@ -46,6 +47,7 @@ const JUMPS: [string, string][] = [
   ['You', 'About you'],
   ['Work day', 'Work day'],
   ['Reminder', 'Clock-out reminder'],
+  ['Summary email', 'Weekly summary email'],
   ['Arrive & leave', 'Arrive and leave'],
   ['Holidays', 'Company holidays'],
   ['Pay', 'Pay'],
@@ -169,6 +171,7 @@ export default function SettingsScreen() {
         </Section>
 
         <ReminderSection />
+        <SummarySection />
         <GeoSection />
 
         <Section title="Company holidays">

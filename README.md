@@ -183,6 +183,36 @@ miles, gas and reimbursement by month and year; gas comes off "left over".
 Drives and routes are in backups, and the CSV export lists each day's
 drives.
 
+## Weekly summary email
+
+Settings → Weekly summary email (off by default; owner request, 1 Dec
+2026). Each Friday when you clock out, or at 6 PM Friday if you haven't, a
+notification says the week's summary is ready. Tapping it opens your email
+app with the address from Settings, a subject and the summary filled in;
+you tap Send. The summary has the week's hours and days worked, time off,
+miles (drives and daily commute), and for each day where (the place arrive
+and leave clocked you in at, else the day's Location), when, how long,
+breaks with their times, drives and the comment.
+
+- Punch'd has no server, so it can't send email by itself: the email is
+  always sent from your own email app, and only when you tap Send. Sending
+  fully automatically would need a paid email service with an account and
+  key (not set up; ask first, `CLAUDE.md` §7).
+- The Friday clock-out is noticed however it happens, including answering
+  "Clock out?" with the app closed (`src/notifications/summaryWatch.ts`,
+  started from `index.ts`). The 6 PM notification is a scheduled local one.
+- **Web (and iPhone):** no Friday notification (browsers can't notify once
+  the page is closed). Settings has **Email this week's summary**, which
+  opens a `mailto:` email; that button works on Android too.
+- Logic: `src/timecard/weekSummary.ts` (the text) and
+  `src/notifications/summaryPlan.ts` (when), both tested.
+
+### Dependency added (weekly summary)
+
+- `expo-mail-composer` (the version Expo SDK 58 lists): opens the phone's
+  email app with the summary filled in. On the web it opens a `mailto:`
+  link. Free Expo module, no account, no network use by Punch'd.
+
 ## Arrive and leave (Android)
 
 Settings → Arrive and leave (off by default). Give each place in your

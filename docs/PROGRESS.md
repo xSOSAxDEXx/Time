@@ -118,6 +118,26 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
 
+## Weekly summary email (1 Dec 2026, owner request)
+
+- Owner's choices: one tap to send (the email app opens filled in; no
+  server or paid email service), ready when they clock out on Friday or at
+  6 PM Friday.
+- Settings → Weekly summary email: on/off, address, "Email this week's
+  summary". New settings `weeklySummaryEnabled`, `weeklySummaryEmail`
+  (in backups).
+- `timecard/weekSummary.ts` builds the text from the time card when it's
+  sent (with counted holidays), so it's always current.
+  `notifications/summaryPlan.ts`: 6 PM this Friday, or next Friday once
+  it's come or they clocked out Friday. `summaryWatch.ts` (started from
+  `index.ts`) notices a Friday clock out from any path, including
+  "Clock out?" answered with the app closed, shows the notification and
+  moves the 6 PM one to next week. Tapping it opens Settings and the email.
+- New dependency `expo-mail-composer` (Expo SDK 58 version; web uses
+  `mailto:`). Needs a new APK.
+- Not tried on a phone yet: the Friday notification and opening Gmail (or
+  the phone's email app) from it.
+
 ## Next-morning fix and a readable export (5 Nov 2026, owner request)
 
 - Phone test: arriving at work this morning asked "Were you on a break?"

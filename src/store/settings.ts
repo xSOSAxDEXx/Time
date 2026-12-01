@@ -177,6 +177,13 @@ export type Settings = {
   finance: Finance;
   driving: Driving;
   partner: Partner;
+  /**
+   * The weekly summary email (owner request, 1 Dec 2026): a notification
+   * after clocking out on Friday (or at 6 PM Friday) opens an email to this
+   * address, ready to send. Kept on this device only.
+   */
+  weeklySummaryEnabled: boolean;
+  weeklySummaryEmail: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -201,6 +208,8 @@ export const DEFAULT_SETTINGS: Settings = {
   finance: DEFAULT_FINANCE,
   driving: DEFAULT_DRIVING,
   partner: DEFAULT_PARTNER,
+  weeklySummaryEnabled: false,
+  weeklySummaryEmail: '',
 };
 
 type SettingsState = Settings & {

@@ -218,16 +218,17 @@ Running the Android workflow again cancels one already in progress.
 
 ## 7. Where to change things
 
-| To change...                        | Look in                                                                                                           |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| A formula or stat                   | `timecard/calc.ts` and its tests                                                                                  |
-| Pay or overtime                     | `timecard/pay.ts`                                                                                                 |
-| Money, bills, partner, gas          | `timecard/money.ts`, `app/(tabs)/money.tsx`                                                                       |
-| What arrive and leave asks, or when | `geofence/engine.ts`, wording in `geofence/text.ts`                                                               |
-| Share/import places                 | `backup/places.ts` (file, merge), `components/PlacesShare.tsx`                                                    |
-| A new setting                       | `store/settings.ts` (type + default), a settings section, `backup/format.ts` reader, a round-trip test            |
-| A new day field                     | `timecard/types.ts` (+ `isEmptyEntry`), the day editor, `backup/format.ts` reader, a CSV column if people need it |
-| Web-only behaviour                  | the `*.web.ts(x)` twin of the file                                                                                |
+| To change...                        | Look in                                                                                                                                                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A formula or stat                   | `timecard/calc.ts` and its tests                                                                                                                                                                      |
+| Pay or overtime                     | `timecard/pay.ts`                                                                                                                                                                                     |
+| Money, bills, partner, gas          | `timecard/money.ts`, `app/(tabs)/money.tsx`                                                                                                                                                           |
+| What arrive and leave asks, or when | `geofence/engine.ts`, wording in `geofence/text.ts`                                                                                                                                                   |
+| Weekly summary email                | `timecard/weekSummary.ts` (text), `notifications/summaryPlan.ts` (when), `summaryNotify.ts`, `summaryWatch.ts` (Friday clock out, from `index.ts`), `summaryMail.ts`, `components/SummarySection.tsx` |
+| Share/import places                 | `backup/places.ts` (file, merge), `components/PlacesShare.tsx`                                                                                                                                        |
+| A new setting                       | `store/settings.ts` (type + default), a settings section, `backup/format.ts` reader, a round-trip test                                                                                                |
+| A new day field                     | `timecard/types.ts` (+ `isEmptyEntry`), the day editor, `backup/format.ts` reader, a CSV column if people need it                                                                                     |
+| Web-only behaviour                  | the `*.web.ts(x)` twin of the file                                                                                                                                                                    |
 
 ## 8. Tests
 

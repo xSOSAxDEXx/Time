@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarIcon, ChartIcon, DollarIcon, ListIcon, SlidersIcon } from '@/components/icons';
 import { useGeofencing } from '@/geofence/useGeofencing';
 import { useClockOutReminder } from '@/notifications/useReminder';
+import { useWeeklySummary } from '@/notifications/useWeeklySummary';
 import { MIN_TAP, space, useTheme } from '@/theme';
 
 export default function TabsLayout() {
@@ -12,6 +13,8 @@ export default function TabsLayout() {
   useClockOutReminder();
   // Arrive-and-leave questions (Android; CLAUDE.md §3.11).
   useGeofencing();
+  // The weekly summary email's Friday notification.
+  useWeeklySummary();
   const { colors } = useTheme();
   return (
     <Tabs

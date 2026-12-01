@@ -478,6 +478,8 @@ const SETTING_READERS: { [K in keyof Settings]: (v: unknown) => Settings[K] | nu
   finance: readFinance,
   driving: readDriving,
   partner: readPartner,
+  weeklySummaryEnabled: (v) => (typeof v === 'boolean' ? v : null),
+  weeklySummaryEmail: (v) => (isString(v) ? v.trim().slice(0, MAX_TEXT) : null),
 };
 
 function readClockedSettings(raw: unknown): { settings: Partial<Settings>; skipped: number } {

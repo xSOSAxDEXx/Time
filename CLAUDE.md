@@ -376,7 +376,25 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   Nov 2026: was 5 days a week); remote days, time off and holidays don't
   count. Not reimbursed.
 - Money tab: miles, drives, gas and reimbursement for the month and year.
-  Drives and routes are in backups; the CSV keeps the HTML page's columns.
+  Drives and routes are in backups, and the CSV lists each day's drives.
+
+### 3.14 Weekly summary email (owner request, 1 Dec 2026)
+
+- Settings: on/off (default off) and the address to send to (kept on the
+  device and in backups).
+- Ready **when you clock out on Friday, or at 6 PM Friday** if you haven't
+  (owner's choice). A notification; tapping it opens the email app with
+  the address, subject and summary filled in, and the person taps Send
+  (owner's choice: no server or email service, so nothing is sent without
+  them). The Friday clock out is watched from `index.ts`, so it works when
+  "Clock out?" is answered with the app closed.
+- Contents: week hours, days worked, time off, miles (drives + commute);
+  each day's where (clock-in place, else Location), when, hours, breaks
+  with times, remote, time off, drives and comment. Weekend days only when
+  something's logged.
+- "Email this week's summary" button any time. Web: no notification (the
+  page can't notify when closed), the button opens a `mailto:` email.
+- Uses `expo-mail-composer`.
 
 ## 4. Design
 
