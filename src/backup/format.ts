@@ -374,6 +374,7 @@ const PAY_SUMMARY_FIELDS = [
   'gross',
   'hours',
   'regularPay',
+  'rate',
   'federal',
   'state',
   'local',

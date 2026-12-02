@@ -90,6 +90,11 @@ export type PaySummary = {
   /** Regular hours and regular pay, for the hourly rate. 0 if not given. */
   hours: number;
   regularPay: number;
+  /**
+   * The pay rate now, from the latest pay statement (owner request: rates
+   * change during the year). 0 if not given; then regular pay ÷ hours.
+   */
+  rate: number;
   federal: number;
   state: number;
   local: number;

@@ -100,6 +100,7 @@ describe("Punch'd backups", () => {
           gross: 2000,
           hours: 40,
           regularPay: 1000,
+          rate: 26.5,
           federal: 150,
           state: 0,
           local: 0,

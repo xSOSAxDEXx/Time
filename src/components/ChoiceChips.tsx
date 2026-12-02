@@ -54,7 +54,7 @@ export function ChoiceChips({ options, value, onChange, label, clearable = true,
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  nowrap: { flexWrap: 'nowrap' },
+  nowrap: { flexWrap: 'nowrap', alignItems: 'flex-start' },
   chip: {
     minHeight: MIN_TAP,
     justifyContent: 'center',

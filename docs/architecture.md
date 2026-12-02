@@ -48,25 +48,26 @@ flowchart LR
 
 ### Pure logic modules
 
-| File                    | What it owns                                                                                                                                                                                      |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `timecard/calc.ts`      | The spreadsheet formulas: total worked, min clock out, hours so far, week and year stats, odd-day checks, counted holidays (`timeCard`). Must match the owner's Excel exactly (`CLAUDE.md` §3.2). |
-| `timecard/dates.ts`     | Date keys (`YYYY-MM-DD`), clock times (`HH:MM`), Monday-based weeks, formatting.                                                                                                                  |
-| `timecard/breaks.ts`    | Break times: length, the usual break's slot, add and remove (keeping `breakHours` in step).                                                                                                       |
-| `timecard/holidays.ts`  | Holiday rules (fixed date or nth weekday, weekend shifts) and the dates they fall on.                                                                                                             |
-| `timecard/plans.ts`     | Reminders and planned time off: the work days time off covers, filling and clearing them, when each reminder comes and what it says.                                                              |
-| `timecard/timeOff.ts`   | Time off in fewer taps: the hours a picked type fills in, full and half day.                                                                                                                      |
-| `calendar/convert.ts`   | Phone calendar events ↔ reminders and time off (all-day events in UTC).                                                                                                                           |
-| `timecard/pay.ts`       | Estimated pay: weekly overtime, time off paid per type, optional salary cap at the required hours a day.                                                                                          |
-| `timecard/spending.ts`  | Card statement CSV reader, duplicate-free merge, spending by category.                                                                                                                            |
-| `timecard/money.ts`     | Taxes, deductions, savings, bills, partner, drives, commute, spending, expected spending, 401(k) match, pay summary rates: month by month for the Money tab.                                      |
-| `timecard/charts.ts`    | Chart ranges and bars.                                                                                                                                                                            |
-| `timecard/csv.ts`       | CSV export laid out for Excel: a row per day (with clock-in/out places and break times), a total row per week.                                                                                    |
-| `geofence/engine.ts`    | Arrive-and-leave state machine: events in, questions and day changes out.                                                                                                                         |
-| `geofence/outline.ts`   | Pasted corners → covering circle (Welzl), point in polygon, distances.                                                                                                                            |
-| `notifications/plan.ts` | When the clock-out reminder fires and what it says.                                                                                                                                               |
-| `backup/format.ts`      | Backup file build and parse; nothing in a file is trusted.                                                                                                                                        |
-| `revision.ts`           | The revision label shown in the app.                                                                                                                                                              |
+| File                        | What it owns                                                                                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `timecard/calc.ts`          | The spreadsheet formulas: total worked, min clock out, hours so far, week and year stats, odd-day checks, counted holidays (`timeCard`). Must match the owner's Excel exactly (`CLAUDE.md` §3.2). |
+| `timecard/dates.ts`         | Date keys (`YYYY-MM-DD`), clock times (`HH:MM`), Monday-based weeks, formatting.                                                                                                                  |
+| `timecard/breaks.ts`        | Break times: length, the usual break's slot, add and remove (keeping `breakHours` in step).                                                                                                       |
+| `timecard/holidays.ts`      | Holiday rules (fixed date or nth weekday, weekend shifts) and the dates they fall on.                                                                                                             |
+| `timecard/plans.ts`         | Reminders and planned time off: the work days time off covers, filling and clearing them, when each reminder comes and what it says.                                                              |
+| `timecard/timeOff.ts`       | Time off in fewer taps: the hours a picked type fills in, full and half day.                                                                                                                      |
+| `calendar/convert.ts`       | Phone calendar events ↔ reminders and time off (all-day events in UTC).                                                                                                                           |
+| `timecard/pay.ts`           | Estimated pay: weekly overtime, time off paid per type, optional salary cap at the required hours a day.                                                                                          |
+| `timecard/spending.ts`      | Card statement CSV reader, duplicate-free merge, spending by category.                                                                                                                            |
+| `timecard/payStatements.ts` | Pay statements CSV (a row per paycheck) → the year's pay summary and the pay rate now.                                                                                                            |
+| `timecard/money.ts`         | Taxes, deductions, savings, bills, partner, drives, commute, spending, expected spending, 401(k) match, pay summary rates: month by month for the Money tab.                                      |
+| `timecard/charts.ts`        | Chart ranges and bars.                                                                                                                                                                            |
+| `timecard/csv.ts`           | CSV export laid out for Excel: a row per day (with clock-in/out places and break times), a total row per week.                                                                                    |
+| `geofence/engine.ts`        | Arrive-and-leave state machine: events in, questions and day changes out.                                                                                                                         |
+| `geofence/outline.ts`       | Pasted corners → covering circle (Welzl), point in polygon, distances.                                                                                                                            |
+| `notifications/plan.ts`     | When the clock-out reminder fires and what it says.                                                                                                                                               |
+| `backup/format.ts`          | Backup file build and parse; nothing in a file is trusted.                                                                                                                                        |
+| `revision.ts`               | The revision label shown in the app.                                                                                                                                                              |
 
 ## 3. Data
 

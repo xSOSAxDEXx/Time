@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
+import { pickStatementText } from '@/backup/fileIO';
 import { newId } from '@/components/BillsEditor';
 import { Button } from '@/components/Button';
 import { DateField } from '@/components/DateField';
@@ -15,6 +16,7 @@ import { useSettings, type PaySummary } from '@/store/settings';
 import { formatShortDate, fromKey } from '@/timecard/dates';
 import { financeFromSummary, ratesFromSummary, summaryTotals } from '@/timecard/money';
 import { formatMoney } from '@/timecard/pay';
+import { parsePayStatements } from '@/timecard/payStatements';
 import { radius, space, useTheme } from '@/theme';
 
 type Field = Exclude<keyof PaySummary, 'asOf'>;
@@ -27,6 +29,7 @@ const GROUPS: { title: string; fields: [Field, string, string?][] }[] = [
       ['gross', 'Gross pay', 'Everything: regular, overtime, bonus, paid time off'],
       ['regularPay', 'Regular pay', 'For your hourly rate (optional)'],
       ['hours', 'Regular hours'],
+      ['rate', 'Pay rate now', 'Dollars an hour, from your latest pay stub (optional)'],
     ],
   },
   {
@@ -58,6 +61,7 @@ const blank = (asOf: string): PaySummary => ({
   gross: 0,
   hours: 0,
   regularPay: 0,
+  rate: 0,
   federal: 0,
   state: 0,
   local: 0,
@@ -82,6 +86,7 @@ export default function PaySummaryScreen() {
   const saved = useSettings((s) => s.finance.paySummary);
   const [draft, setDraft] = useState<PaySummary>(saved ?? blank(today));
   const [done, setDone] = useState('');
+  const [problem, setProblem] = useState('');
   const { armed, confirm } = useSoftConfirm();
   const close = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
 
@@ -89,6 +94,43 @@ export default function PaySummaryScreen() {
   const totals = summaryTotals(draft);
   const ready = draft.gross > 0;
   const card = [styles.card, { backgroundColor: colors.surfaceSoft, borderColor: colors.border }];
+
+  // One row per paycheck: added up and saved in one go.
+  const importFile = async () => {
+    let text: string | null;
+    try {
+      text = await pickStatementText();
+    } catch {
+      setProblem("That file couldn't be opened. Please try again.");
+      return;
+    }
+    if (text == null) return;
+    const r = parsePayStatements(text);
+    if (!r.ok) {
+      setProblem(r.message);
+      setDone('');
+      return;
+    }
+    const { finance, update } = useSettings.getState();
+    update({ finance: { ...finance, paySummary: r.summary } });
+    setDraft(r.summary);
+    setProblem('');
+    const take = summaryTotals(r.summary).takeHome;
+    const checks = [
+      `Read ${r.paychecks} ${r.paychecks === 1 ? 'paycheck' : 'paychecks'}, ${withYear(r.first)} to ${withYear(r.last)}, and saved the totals.`,
+      r.netPay != null
+        ? Math.abs(r.netPay - take) < 0.05
+          ? `Their net pay adds up to ${formatMoney(r.netPay)}, which matches.`
+          : `Their net pay adds up to ${formatMoney(r.netPay)}, but the totals give ${formatMoney(take)}: a column may be missing.`
+        : '',
+      r.otherYears ? `Left out ${r.otherYears} from an earlier year.` : '',
+      r.unreadable
+        ? `${r.unreadable} ${r.unreadable === 1 ? "row couldn't" : "rows couldn't"} be read.`
+        : '',
+      'Tap "Save and fill in my settings" to use the rates.',
+    ];
+    setDone(checks.filter(Boolean).join(' '));
+  };
 
   const save = (fill: boolean) => {
     const { finance, update } = useSettings.getState();
@@ -113,6 +155,18 @@ export default function PaySummaryScreen() {
         Copy the year-to-date totals from your pay summary or latest pay stub. Leave a box at 0 if
         it isn&apos;t on yours. Kept on this device, and in your backups.
       </AppText>
+      <Button label="Import pay statements (CSV)" onPress={() => void importFile()} />
+      <AppText variant="caption" tone="muted">
+        A spreadsheet saved as CSV with a row per paycheck: Pay Date and Gross Pay, plus any of Pay
+        Rate, Regular Pay, Regular Hours, Federal Tax, State Tax, Local Tax, Social Security,
+        Medicare, 401(k), Other Pre-Tax, After-Tax, Company Match and Net Pay. The latest
+        year&apos;s paychecks are added up; the latest pay rate is your rate now.
+      </AppText>
+      {problem ? (
+        <AppText tone="bad" accessibilityLiveRegion="polite">
+          {problem}
+        </AppText>
+      ) : null}
 
       <View style={styles.row}>
         <AppText style={styles.grow}>Totals through {withYear(draft.asOf)}</AppText>

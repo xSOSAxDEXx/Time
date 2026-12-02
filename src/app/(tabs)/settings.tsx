@@ -108,6 +108,7 @@ export default function SettingsScreen() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.groupsScroll}
         contentContainerStyle={styles.groups}>
         <ChoiceChips
           label="Show settings for"
@@ -364,7 +365,10 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  groups: { flexGrow: 1 },
+  // Without flexGrow 0 the row stretches to fill a short group's spare height
+  // (App), and the chips with it.
+  groupsScroll: { flexGrow: 0 },
+  groups: { flexGrow: 1, alignItems: 'flex-start' },
   group: { gap: space.md },
   groupTitle: { marginTop: space.sm, letterSpacing: 0.6 },
 });

@@ -485,6 +485,7 @@ describe('a pay summary and the company match', () => {
     gross: 50_000,
     hours: 960,
     regularPay: 48_000,
+    rate: 0,
     federal: 4_000,
     state: 1_000,
     local: 0,

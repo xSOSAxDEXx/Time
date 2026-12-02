@@ -408,6 +408,12 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   fill in my settings" works out the hourly rate, tax %s, the before-tax
   401(k) % and the match (`financeFromSummary`); the Year view shows the
   real totals next to the estimate.
+  **Import pay statements (CSV)** (owner request, 2 Dec 2026: one tap
+  instead of retyping): a row per paycheck (`timecard/payStatements.ts`,
+  columns found by name, only Pay Date and Gross Pay needed); the latest
+  year's paychecks are added up and saved, and the latest **Pay Rate** is
+  the rate now (pay rates change during the year), used for the hourly
+  rate instead of the year's average.
 - **Company 401(k) match** (owner request, 2 Dec 2026; optional): % of pay
   or $ per paycheck or month (`finance.match`, `matchUnit`). Shown apart
   under "Not counted above", never added to take-home.

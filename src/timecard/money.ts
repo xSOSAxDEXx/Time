@@ -572,7 +572,11 @@ export function ratesFromSummary(s: PaySummary): SummaryRates {
   const ficaPay = s.gross - s.otherPretax;
   return {
     hourlyRate:
-      s.hours > 0 && s.regularPay > 0 ? Math.round((s.regularPay / s.hours) * 100) / 100 : null,
+      s.rate > 0
+        ? s.rate
+        : s.hours > 0 && s.regularPay > 0
+          ? Math.round((s.regularPay / s.hours) * 100) / 100
+          : null,
     federalPct: pct2(s.federal, taxable),
     statePct: pct2(s.state, taxable),
     localPct: pct2(s.local, taxable),

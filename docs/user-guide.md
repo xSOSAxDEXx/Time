@@ -312,6 +312,14 @@ your hours and the rates you enter: not a pay stub and not tax advice.
     deductions, and the company match). **Save and fill in my settings**
     works out your hourly rate, tax %s, 401(k) % and match and fills them
     in; **Just save it** keeps the totals without changing anything else.
+    Or tap **Import pay statements (CSV)**: a spreadsheet saved as CSV
+    with a row per paycheck (Pay Date and Gross Pay, plus any of Pay Rate,
+    Regular Pay, Regular Hours, Federal Tax, State Tax, Local Tax, Social
+    Security, Medicare, 401(k), Other Pre-Tax, After-Tax, Company Match and
+    Net Pay). The latest year's paychecks are added up and saved, it checks
+    the net pay adds up, and the latest pay rate becomes your hourly rate
+    when you tap **Save and fill in my settings**. Import it again after
+    each payday to bring it up to date.
   - **How often you're paid.**
   - **Taxes** from a recent pay stub: federal, state, local, and Social
     Security + Medicare (7.65% filled in). Each can be a **% of pay**, **$

@@ -101,7 +101,7 @@ export function categorize(description: string, statementCategory = ''): string 
 }
 
 /** One CSV line → cells (quotes and doubled quotes handled). */
-function splitCsvLine(line: string): string[] {
+export function splitCsvLine(line: string): string[] {
   const cells: string[] = [];
   let cell = '';
   let quoted = false;
@@ -137,7 +137,7 @@ export function readStatementDate(text: string): DateKey | null {
 }
 
 /** "$1,234.56", "(12.00)", "-12" → a number; null if it isn't one. */
-function readAmount(text: string | undefined): number | null {
+export function readAmount(text: string | undefined): number | null {
   if (text == null) return null;
   let t = text.replace(/[$,\s]/g, '');
   if (!t) return null;

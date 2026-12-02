@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 2 Dec 2026 (expected spending, pay summary, 401(k) match)._
+_Last updated: 2 Dec 2026 (pay statements import, Settings chips fix)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,18 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## Pay statements import and Settings chips (2 Dec 2026, owner request)
+
+- **Import pay statements (CSV)** on the pay summary screen: a row per
+  paycheck (`timecard/payStatements.ts`); the latest year is added up and
+  saved, net pay is checked against the totals, and the latest pay rate
+  (`paySummary.rate`) is the hourly rate "Save and fill in my settings"
+  uses, since the owner's rate changed twice this year. The owner's own
+  paychecks were made into such a CSV for them, outside the repo.
+- **Settings chips:** picking App (the shortest group) stretched the
+  sideways chip row to fill the spare height, so the chips grew tall.
+  The row no longer grows (`flexGrow: 0`). Checked in Chromium.
 
 ## Expected spending, pay summary and 401(k) match (2 Dec 2026, owner request)
 

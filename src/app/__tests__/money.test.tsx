@@ -416,6 +416,44 @@ describe('Money tab: expected spending and the 401(k) match', () => {
   });
 });
 
+describe('Pay summary: importing pay statements', () => {
+  it('adds up a CSV of paychecks in one tap, and the latest pay rate fills in', async () => {
+    useSettings.getState().update({ finance: DEFAULT_FINANCE });
+    await renderRouter(routes, { initialUrl: '/pay-summary' });
+    files.__setNextPick(
+      [
+        'Pay Date,Pay Rate,Gross Pay,Federal Tax,Social Security,Medicare,401(k),Company Match,Net Pay',
+        '2030-01-04,20.00,1600.00,150,99.20,23.20,80,64,1247.60',
+        '2030-01-18,22.50,1800.00,170,111.60,26.10,90,72,1402.30',
+      ].join('\n'),
+    );
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Import pay statements (CSV)' })),
+    );
+    expect(
+      await screen.findByText(
+        'Read 2 paychecks, Jan 4, 2030 to Jan 18, 2030, and saved the totals. Their net pay adds up to $2,649.90, which matches. Tap "Save and fill in my settings" to use the rates.',
+      ),
+    ).toBeOnTheScreen();
+    expect(useSettings.getState().finance.paySummary).toMatchObject({
+      asOf: '2030-01-18',
+      gross: 3400,
+      rate: 22.5,
+    });
+    expect(screen.getByLabelText('Gross pay, in dollars')).toHaveDisplayValue('3400');
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Save and fill in my settings' })),
+    );
+    expect(useSettings.getState().hourlyRate).toBe(22.5);
+
+    files.__setNextPick('Name,Phone\nA,1');
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Import pay statements (CSV)' })),
+    );
+    expect(await screen.findByText(/doesn't look like a pay statements file/)).toBeOnTheScreen();
+  });
+});
+
 describe('Settings: spouse or partner', () => {
   it('turns on, names them, and adds their pay and a bill', async () => {
     await renderRouter(routes, { initialUrl: '/settings' });
