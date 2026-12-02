@@ -324,6 +324,10 @@ closed; iPhone uses the web app). Off by default.
 - If you said yes to "Clock out?" and come back **the same day**, it
   offers to undo the clock out. Back the next morning is a new day:
   "Clock in?" (fixed after a phone test, 5 Nov 2026).
+- Yesterday's shift with no clock out only counts as an overnight shift
+  still going for 16 hours after it started (the long-shift check). After
+  that, arriving asks "Clock in?" for today, and "Clock out now" closes
+  today (fixed after a phone test, 2 Dec 2026).
 - A time that's already set is never overwritten. Location stays on the
   phone; only the circles are saved (and included in backups). No location
   history.

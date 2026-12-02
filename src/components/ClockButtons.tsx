@@ -20,7 +20,7 @@ export function ClockButtons({ today, entries }: { today: string; entries: Entri
   const { armed, confirm } = useSoftConfirm();
 
   const started = entries[today]?.start ?? '';
-  const outDate = clockOutDate(entries, today);
+  const outDate = clockOutDate(entries, today, new Date());
   const ended = entries[outDate]?.end ?? '';
 
   // `entries` includes holidays counted automatically, so clocking in on one

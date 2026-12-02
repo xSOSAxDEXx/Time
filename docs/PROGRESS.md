@@ -118,6 +118,20 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
 
+## Missed clock out swallowed the next arrival (2 Dec 2026, phone test)
+
+- On build 17 the owner arrived at 7:53 AM (Android reported it: location
+  last used 7:53) but got no "Clock in?", and no card in the app.
+- Likely cause: yesterday had a start time and no end. `clockOutDate`
+  treated any open shift from yesterday as an overnight shift still going,
+  with no time limit, so the arrival counted as "already working".
+- Fix: yesterday's open shift only counts while it started less than 16
+  hours ago (`LONG_SHIFT_HOURS`). Used by arrive and leave and the clock
+  buttons. Tests added (the engine one fails on the old code).
+- Still to confirm with the owner: whether yesterday really had no clock
+  out, and if so why "Clock out?" didn't come (installing the update
+  during the shift may be part of it).
+
 ## Weekly summary email (1 Dec 2026, owner request)
 
 - Owner's choices: one tap to send (the email app opens filled in; no

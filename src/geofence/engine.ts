@@ -121,7 +121,7 @@ const openShift = (entries: Entries, date: DateKey): Entry | null => {
 
 /** The shift that's open at `at`, if any (today's, or last night's overnight one). */
 function shiftAt(entries: Entries, at: number): { date: DateKey; entry: Entry } | null {
-  const date = clockOutDate(entries, toKey(new Date(at)));
+  const date = clockOutDate(entries, toKey(new Date(at)), new Date(at));
   const entry = openShift(entries, date);
   return entry ? { date, entry } : null;
 }

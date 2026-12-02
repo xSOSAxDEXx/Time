@@ -238,6 +238,8 @@ out?" and come back, it offers to undo the clock out.
 
 ### Good to know
 
+- **Forgot to clock out?** The next morning still asks "Clock in?". Fix
+  the missing time in that day (tap it on the Week screen).
 - **After installing an update or restarting the phone, open Punch'd once.**
   That registers your places with Android again.
 - Android can take a few minutes to notice you arriving or leaving.

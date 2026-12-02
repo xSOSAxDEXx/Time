@@ -216,6 +216,16 @@ describe('leaving and coming back', () => {
     expect(visiblePrompts(morning.state, card, at(8)).map((p) => p.kind)).toEqual(['clockIn']);
   });
 
+  it('yesterday never clocked out: arriving the next morning still asks to clock in', () => {
+    const forgot = of(day('2030-01-08', { start: '08:00' }));
+    const morning = run(forgot, enter('Main office', 7, 53));
+    expect(morning.last.notify).toMatchObject({ kind: 'clockIn', date: TODAY });
+    expect(visiblePrompts(morning.state, forgot, at(8)).map((p) => p.kind)).toEqual(['clockIn']);
+    // A real overnight shift (started 10 PM) is still going at 7:53 AM: nothing to ask.
+    const overnight = of(day('2030-01-08', { start: '22:00' }));
+    expect(run(overnight, enter('Main office', 7, 53)).last.notify).toBeNull();
+  });
+
   it('leaving with nothing open schedules nothing', () => {
     const { results } = run({}, enter('Main office', 8), exit('Main office', 9));
     expect(results[1].scheduleClockOut).toBeNull();
