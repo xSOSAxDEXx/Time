@@ -10,6 +10,11 @@ import {
 import {
   accountsNow,
   drivingTotals,
+  expectedBetween,
+  expectedSpending,
+  financeFromSummary,
+  ratesFromSummary,
+  summaryTotals,
   findRoute,
   formatMiles,
   moneyFrom,
@@ -20,6 +25,7 @@ import {
   yearMoney,
 } from '../money';
 import type { PayRule } from '../pay';
+import type { Purchase } from '../spending';
 import { emptyEntry, type Entries, type Entry } from '../types';
 
 // Made-up rates, places and days only (CLAUDE.md §7).
@@ -375,5 +381,179 @@ describe('gas: the card total and the work part', () => {
     expect(m.spending).toBe(30);
     expect(m.items['spend:Gas']).toBeUndefined();
     expect(m.leftOver).toBeCloseTo(m.takeHome - m.bills - 65 - 30);
+  });
+});
+
+describe('expected spending for days no statement covers yet', () => {
+  const rule: PayRule = { hourlyRate: 20, overtime: { kind: 'none' }, timeOffPay: {} };
+  let n = 0;
+  const buy = (date: string, amount: number, category: string, hand = false): Purchase => ({
+    id: String(++n),
+    date,
+    amount,
+    description: category,
+    category,
+    source: hand ? 'hand' : 'statement',
+  });
+  // Statements from Jan 2 to Apr 12: Feb and Mar are whole months; Jan
+  // counts too (it starts within 5 days); April is only partly covered.
+  const purchases = [
+    buy('2030-01-02', 300, 'Groceries'),
+    buy('2030-01-20', 90, 'Gas'),
+    buy('2030-02-05', 400, 'Groceries'),
+    buy('2030-02-10', 60, 'Gas'),
+    buy('2030-02-11', -20, 'Groceries'),
+    buy('2030-03-03', 260, 'Groceries'),
+    buy('2030-03-15', 60, 'Dining', true),
+    buy('2030-04-12', 999, 'Shopping'),
+  ];
+
+  it('averages the last whole months the statements cover, by category', () => {
+    const e = expectedSpending(purchases)!;
+    expect(e.through).toBe('2030-04-12');
+    expect(e.months).toBe(3);
+    expect(e.perMonth).toEqual({ Groceries: 940 / 3, Gas: 50, Dining: 20 });
+  });
+
+  it('needs a statement and a whole month', () => {
+    expect(expectedSpending([buy('2030-01-05', 10, 'Dining', true)])).toBeNull();
+    expect(expectedSpending([buy('2030-01-10', 10, 'Dining')])).toBeNull();
+    // Statements starting partway through a month leave that month out.
+    const late = [buy('2030-01-10', 10, 'Dining'), buy('2030-02-15', 30, 'Dining')];
+    expect(expectedSpending([...late, buy('2030-03-01', 5, 'Dining')])).toEqual({
+      through: '2030-03-01',
+      months: 1,
+      perMonth: { Dining: 30 },
+    });
+  });
+
+  it('counts the average for the days after the last statement day', () => {
+    const e = expectedSpending(purchases)!;
+    // April has 30 days; the 13th to the 27th is 15 of them.
+    const april = expectedBetween(e, '2030-04-01', '2030-04-27');
+    expect(april.Gas).toBeCloseTo(25);
+    expect(april.Groceries).toBeCloseTo(940 / 6);
+    // A month the statements cover gets none.
+    expect(expectedBetween(e, '2030-03-01', '2030-03-31')).toEqual({});
+    expect(expectedBetween(null, '2030-04-01', '2030-04-27')).toEqual({});
+  });
+
+  it('takes the expected amounts off left over, gas under Gas', () => {
+    const m = moneyFrom(
+      1000,
+      { ...DEFAULT_FINANCE, ficaPct: 0 },
+      1,
+      40,
+      undefined,
+      {
+        total: 110,
+        count: 2,
+        byCategory: [
+          ['Groceries', 80],
+          ['Gas', 30],
+        ],
+      },
+      { Groceries: 100, Gas: 20 },
+    );
+    expect([m.spending, m.expected, m.gas, m.expectedGas, m.cardGas]).toEqual([
+      180, 100, 50, 20, 30,
+    ]);
+    expect(m.items['expect:Groceries']).toBe(100);
+    expect(m.leftOver).toBe(1000 - 180 - 50);
+  });
+
+  it('a year counts it in the month still to come on a statement', () => {
+    const months = yearMoney(
+      of(day('2030-01-02', { start: '09:00', end: '17:00' })),
+      2030,
+      '2030-04-27',
+      rule,
+      { ...DEFAULT_FINANCE, ficaPct: 0 },
+      DEFAULT_DRIVING,
+      undefined,
+      undefined,
+      purchases,
+    );
+    expect(months[2].money!.expected).toBe(0);
+    expect(months[3].money!.expected).toBeCloseTo((940 / 3 + 20) / 2);
+  });
+});
+
+describe('a pay summary and the company match', () => {
+  const summary = {
+    asOf: '2030-06-30',
+    gross: 50_000,
+    hours: 960,
+    regularPay: 48_000,
+    federal: 4_000,
+    state: 1_000,
+    local: 0,
+    socialSecurity: 3_100,
+    medicare: 725,
+    retirement: 2_500,
+    otherPretax: 500,
+    afterTax: 100,
+    match: 2_000,
+  };
+
+  it('works out the rates in Settings', () => {
+    expect(ratesFromSummary(summary)).toEqual({
+      hourlyRate: 50,
+      federalPct: 8.51, // 4,000 of 47,000 after before-tax deductions
+      statePct: 2.13,
+      localPct: 0,
+      ficaPct: 7.73, // 3,825 of 49,500 (retirement doesn't lower it)
+      retirementPct: 5,
+      matchPct: 4,
+    });
+    expect(
+      ratesFromSummary({ ...summary, hours: 0, socialSecurity: 0, medicare: 0 }),
+    ).toMatchObject({ hourlyRate: null, ficaPct: null });
+  });
+
+  it('fills in the rates in Settings, keeping the other deductions', () => {
+    const f = financeFromSummary(
+      { ...finance, taxUnits: { federal: 'paycheck' } },
+      summary,
+      () => 'new',
+    );
+    expect(f).toMatchObject({ federalPct: 8.51, statePct: 2.13, ficaPct: 7.73, taxUnits: {} });
+    // The before-tax 401(k) is set; health and the Roth stay as they were.
+    expect(f.deductions.map((d) => [d.name, d.amount, d.unit])).toEqual([
+      ['401(k)', 5, 'percent'],
+      ['Health insurance', 100, 'month'],
+      ['Roth 401(k)', 2, 'percent'],
+    ]);
+    expect([f.match, f.matchUnit, f.paySummary]).toEqual([4, 'percent', summary]);
+    // No 401(k) yet: one is added. No match on the summary: the setting stays.
+    const g = financeFromSummary(
+      { ...DEFAULT_FINANCE, match: 3 },
+      { ...summary, match: 0 },
+      () => 'new',
+    );
+    expect(g.deductions).toEqual([
+      { id: 'new', name: '401(k)', kind: 'retirement', pretax: true, amount: 5, unit: 'percent' },
+    ]);
+    expect(g.match).toBe(3);
+  });
+
+  it('adds up take-home and what went into the 401(k)', () => {
+    expect(summaryTotals(summary)).toEqual({
+      taxes: 8_825,
+      deductions: 3_100,
+      takeHome: 38_075,
+      into401k: 4_500,
+    });
+  });
+
+  it('shows the match apart from take-home', () => {
+    const f = { ...finance, match: 4, matchUnit: 'percent' as const };
+    const m = moneyFrom(2000, f);
+    expect(m.match).toBe(80);
+    expect(m.takeHome).toBe(moneyFrom(2000, finance).takeHome);
+    expect(m.retirement).toBe(140);
+    expect(moneyFrom(2000, { ...f, match: 50, matchUnit: 'paycheck' }, 0.5).match).toBeCloseTo(
+      (50 * 26) / 12 / 2,
+    );
   });
 });

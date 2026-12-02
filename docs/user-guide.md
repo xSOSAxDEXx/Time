@@ -306,12 +306,20 @@ your hours and the rates you enter: not a pay stub and not tax advice.
 ### What to enter (Settings)
 
 - **Finance and bills**
+  - **Pay summary from work** (optional): tap **Enter pay summary** and
+    copy the year-to-date totals from your pay summary or latest pay stub
+    (gross pay, regular pay and hours, each tax, your 401(k), other
+    deductions, and the company match). **Save and fill in my settings**
+    works out your hourly rate, tax %s, 401(k) % and match and fills them
+    in; **Just save it** keeps the totals without changing anything else.
   - **How often you're paid.**
   - **Taxes** from a recent pay stub: federal, state, local, and Social
     Security + Medicare (7.65% filled in). Each can be a **% of pay**, **$
     per paycheck** or **$ per month**.
   - **Paycheck deductions** (401(k), health, dental, HSA, ...): % or
     dollars, before or after tax.
+  - **Company 401(k) match** (optional): % of pay, $ per paycheck or $ per
+    month. Leave it at 0 if there's none.
   - **Bills** (rent, car, phone, ...): weekly, monthly or yearly.
 - **Spouse or partner:** their take-home pay per paycheck, how often
   they're paid, and their bills. Turn on **Include in Money** to add them;
@@ -360,9 +368,21 @@ lists every amount, line by line:
   doesn't count), so ask a tax preparer.
 - **Left over** = take-home (+ your partner's) − savings − bills (+ theirs)
   − gas − spending. Red when it's below zero.
+- **Expected spending:** your card statements only run to their closing
+  day, so for the days after the last statement, each category (gas
+  included) counts what you usually spend: your average over your last
+  months of statements (up to 6), for that many days. It's marked
+  "expected" ("$120.00 so far + $80.00 expected"), and a note under the
+  statement says how much. Import the next statement and it's replaced
+  with what you really spent.
 - Anything not set up says so, with a link to set it up, so nothing is
-  counted out of sight. **Mileage reimbursement** is shown under "Not
-  counted above".
+  counted out of sight. **Company 401(k) match** (with what goes into your
+  401(k) in all) and **Mileage reimbursement** are shown under "Not counted
+  above": neither is part of your paycheck.
+- **Year** view, with a pay summary entered for that year: **Your pay
+  summary** shows the real totals from work (gross, taxes, deductions,
+  take-home, and what went into your 401(k)), next to the estimate from
+  your hours.
 - The bar at the top shows what share each part is.
 
 Below that: **Savings** (each account's estimated balance today: the

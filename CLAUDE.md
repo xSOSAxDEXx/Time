@@ -398,6 +398,19 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   says to ask a tax preparer. Chart of each month's gross pay split into taxes,
   deductions, bills and gas, and left over; plus figures for this month
   and this year.
+- **Expected spending** (owner request, 2 Dec 2026: no surprise when the
+  statement comes): for days after the last purchase on an imported
+  statement, each category's average over the last whole months the
+  statements cover (up to 6) is counted for those days and taken off left
+  over, marked "expected"; importing the next statement replaces it.
+- **Pay summary** (owner request, 2 Dec 2026): the year-to-date totals from
+  work typed in (`finance.paySummary`, `pay-summary` screen). "Save and
+  fill in my settings" works out the hourly rate, tax %s, the before-tax
+  401(k) % and the match (`financeFromSummary`); the Year view shows the
+  real totals next to the estimate.
+- **Company 401(k) match** (owner request, 2 Dec 2026; optional): % of pay
+  or $ per paycheck or month (`finance.match`, `matchUnit`). Shown apart
+  under "Not counted above", never added to take-home.
 - Fixed amounts are spread evenly over the year; a month only partly
   counted (before the first logged day, or the current month) gets that
   share. Always labelled as estimates, not a pay stub or tax advice.

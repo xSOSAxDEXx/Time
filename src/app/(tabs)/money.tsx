@@ -21,9 +21,11 @@ import { useSpending } from '@/store/spending';
 import { addDays, formatShortDate, fromKey, mondayOf } from '@/timecard/dates';
 import {
   accountsNow,
+  expectedSpending,
   firstLoggedDay,
   formatDollars,
   MONEY_NOTE,
+  summaryTotals,
   totalMoney,
   yearMoney,
   type MonthMoney,
@@ -87,6 +89,7 @@ export default function MoneyScreen() {
     () => yearMoney(entries, year, today, rule, finance, driving, first, partner, purchases),
     [entries, year, today, rule, finance, driving, first, partner, purchases],
   );
+  const expect = useMemo(() => expectedSpending(purchases), [purchases]);
   // Savings balances run from the earliest balance day to today.
   const earliest = savings.reduce((min, a) => (a.asOf < min ? a.asOf : min), today);
   const sinceBalances = useTimeCard(mondayOf(earliest), addDays(mondayOf(today), 6)).entries;
@@ -118,6 +121,13 @@ export default function MoneyScreen() {
   const shown = view === 'Month' ? picked?.money : months.some((m) => m.money) ? year_.money : null;
   const shownDriving = view === 'Month' ? (picked?.driving ?? null) : year_.driving;
   const partOfMonth = picked && picked.money && picked.share < 0.999;
+  // What was really bought (not the expected part).
+  const bought = shown ? shown.spending - shown.expected + shown.cardGas : 0;
+  const summary =
+    view === 'Year' && finance.paySummary && finance.paySummary.asOf.startsWith(String(year))
+      ? finance.paySummary
+      : null;
+  const summed = summary ? summaryTotals(summary) : null;
   const periodName =
     view === 'Month'
       ? `${MONTHS[month]} ${year}${partOfMonth ? (year === thisYear && month === thisMonth ? ' so far' : ' (from your first day)') : ''}`
@@ -254,7 +264,17 @@ export default function MoneyScreen() {
             reimbursement={shownDriving?.reimbursement ?? null}
             gasSet={!!driving.mpg && driving.gasPrice != null}
           />
-        ) : (
+        ) : null}
+        {shown && expect && shown.expected + shown.expectedGas > 0.004 ? (
+          <AppText variant="caption" tone="muted">
+            Includes {formatMoney(shown.expected + shown.expectedGas)} of expected spending for the
+            days after {formatShortDate(expect.through)}, your last statement day: what you usually
+            spend in each category, from your last {expect.months}{' '}
+            {expect.months === 1 ? 'month' : 'months'} of statements. Import the next statement and
+            it&apos;s replaced with what you really spent.
+          </AppText>
+        ) : null}
+        {shown ? null : (
           <AppText tone="muted">
             {first
               ? `Nothing to count in ${view === 'Month' ? MONTHS[month] : 'this year'}: it's before your first logged day or still to come.`
@@ -262,6 +282,48 @@ export default function MoneyScreen() {
           </AppText>
         )}
       </View>
+
+      {summary && summed ? (
+        <View style={card}>
+          <View style={styles.headRow}>
+            <AppText variant="title" accessibilityRole="header" style={styles.grow}>
+              Your pay summary
+            </AppText>
+            <Button label="Update" onPress={() => router.push('/pay-summary')} />
+          </View>
+          <AppText variant="caption" tone="muted">
+            The real totals from work, through {formatShortDate(summary.asOf)}: bonus, paid time off
+            and all. The statement above is the estimate from your hours.
+          </AppText>
+          {(
+            [
+              ['Gross pay', summary.gross, false],
+              ['Taxes', -summed.taxes, false],
+              ['Your 401(k) and other deductions', -summed.deductions, false],
+              ['Take-home pay', summed.takeHome, true],
+            ] as const
+          ).map(([label, n, strong]) => (
+            <View
+              key={label}
+              accessible
+              accessibilityLabel={`${label}: ${n < 0 ? 'minus ' : ''}${formatMoney(Math.abs(n))}`}
+              style={styles.headRow}>
+              <AppText variant={strong ? 'bodyStrong' : 'body'} style={styles.grow}>
+                {label}
+              </AppText>
+              <AppText variant={strong ? 'number' : 'body'} tone={strong ? 'good' : undefined}>
+                {n < 0 ? `− ${formatMoney(-n)}` : formatMoney(n)}
+              </AppText>
+            </View>
+          ))}
+          {summary.match > 0 ? (
+            <AppText variant="caption" tone="muted">
+              Into your 401(k): {formatMoney(summed.into401k)} ({formatMoney(summary.retirement)}{' '}
+              from your pay + {formatMoney(summary.match)} company match).
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={card}>
         <View style={styles.headRow}>
@@ -324,7 +386,7 @@ export default function MoneyScreen() {
         </View>
         <AppText tone="muted">
           {purchases.length
-            ? `${purchases.length} ${purchases.length === 1 ? 'purchase' : 'purchases'} logged. ${shown && shown.spending + shown.cardGas ? `${formatMoney(shown.spending + shown.cardGas)} in ${periodName}, listed above under ${shown.cardGas ? 'Gas and ' : ''}Other spending.` : `None in ${periodName}.`}`
+            ? `${purchases.length} ${purchases.length === 1 ? 'purchase' : 'purchases'} logged. ${bought ? `${formatMoney(bought)} in ${periodName}, listed above under ${shown!.cardGas ? 'Gas and ' : ''}Other spending.` : `None in ${periodName}.`}`
             : 'Import a card statement (CSV) or add purchases by hand to see where the rest of your money goes.'}
         </AppText>
       </View>

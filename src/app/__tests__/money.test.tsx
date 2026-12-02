@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 
 import { useEntries } from '@/store/entries';
@@ -10,6 +11,7 @@ import MoneyScreen from '../(tabs)/money';
 import SettingsScreen from '../(tabs)/settings';
 import TabsLayout from '../(tabs)/_layout';
 import DayScreen from '../day/[date]';
+import PaySummaryScreen from '../pay-summary';
 import SavingsScreen from '../savings';
 import SpendingScreen from '../spending';
 
@@ -18,6 +20,7 @@ const routes = {
   '(tabs)/money': MoneyScreen,
   '(tabs)/settings': SettingsScreen,
   'day/[date]': DayScreen,
+  'pay-summary': PaySummaryScreen,
   savings: SavingsScreen,
   spending: SpendingScreen,
 };
@@ -306,6 +309,110 @@ describe('Settings: finance and driving', () => {
     expect(useSettings.getState().finance.bills).toMatchObject([
       { name: 'Phone', per: 'month', amount: 0 },
     ]);
+  });
+});
+
+describe('Money tab: expected spending and the 401(k) match', () => {
+  it('counts your usual spending for the days no statement covers yet', async () => {
+    // Statements for November and December: $300 of groceries and $100 of gas a month.
+    const buy = (id: string, date: string, amount: number, category: string) => ({
+      id,
+      date,
+      amount,
+      description: category,
+      category,
+      source: 'statement' as const,
+    });
+    useSpending.setState({
+      purchases: [
+        buy('a', '2029-11-01', 300, 'Groceries'),
+        buy('b', '2029-11-15', 100, 'Gas'),
+        buy('c', '2029-12-02', 300, 'Groceries'),
+        buy('d', '2029-12-31', 100, 'Gas'),
+      ],
+    });
+    await renderRouter(routes, { initialUrl: '/money' });
+    // January 7 to 11 is 5 of 31 days: 5/31 of each month's usual amount.
+    expect(screen.getByLabelText('Groceries: $48.39, $48.39 expected')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Expected: $16.13, Your usual gas, for days not on a statement yet'),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByText(/Includes \$64\.52 of expected spending for the days after Dec 31/),
+    ).toBeOnTheScreen();
+    // 363.19 + 2.56 (the gas estimate it replaces) − 16.13 − 48.39.
+    expect(screen.getByLabelText('Left over: $301.23')).toBeOnTheScreen();
+  });
+
+  it('shows the company match apart from take-home', async () => {
+    useSettings.getState().update({
+      finance: {
+        ...useSettings.getState().finance,
+        deductions: [
+          { id: 'k', name: '401(k)', kind: 'retirement', amount: 5, unit: 'percent', pretax: true },
+        ],
+        match: 4,
+        matchUnit: 'percent',
+      },
+    });
+    await renderRouter(routes, { initialUrl: '/money' });
+    expect(
+      screen.getByLabelText(
+        'Company 401(k) match: $25.60, Goes into your 401(k), not your paycheck',
+      ),
+    ).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Into your 401(k): $57.60, $32.00 from your pay + the match'),
+    ).toBeOnTheScreen();
+  });
+
+  it('a pay summary fills in the rates and shows in the Year view', async () => {
+    useSettings.getState().update({ finance: DEFAULT_FINANCE });
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Enter pay summary' })),
+    );
+    expect(await screen.findByRole('header', { name: 'Pay summary' })).toBeOnTheScreen();
+    const type = async (label: string, value: string) => {
+      const field = screen.getByLabelText(label);
+      await act(async () => fireEvent.changeText(field, value));
+      await act(async () => fireEvent(field, 'blur'));
+    };
+    await type('Gross pay, in dollars', '50000');
+    await type('Regular pay, in dollars', '48000');
+    await type('Regular hours, in hours', '960');
+    await type('Federal income tax, in dollars', '4000');
+    await type('Social Security, in dollars', '3100');
+    await type('Medicare, in dollars', '725');
+    await type('Your 401(k), in dollars', '2500');
+    await type('Other before-tax, in dollars', '500');
+    await type('Company 401(k) match, in dollars', '2000');
+    expect(screen.getByLabelText('Take-home pay: $39,175.00')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Federal income tax: 8.51%')).toBeOnTheScreen();
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Save and fill in my settings' })),
+    );
+    const s = useSettings.getState();
+    expect(s.hourlyRate).toBe(50);
+    expect(s.finance).toMatchObject({
+      federalPct: 8.51,
+      ficaPct: 7.73,
+      match: 4,
+      matchUnit: 'percent',
+      deductions: [{ name: '401(k)', amount: 5, unit: 'percent', pretax: true }],
+      paySummary: { asOf: '2030-01-11', gross: 50000, match: 2000 },
+    });
+
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Done' })));
+    await act(async () => router.navigate('/money'));
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Year' })));
+    expect(await screen.findByRole('header', { name: 'Your pay summary' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Take-home pay: $39,175.00')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'Into your 401(k): $4,500.00 ($2,500.00 from your pay + $2,000.00 company match).',
+      ),
+    ).toBeOnTheScreen();
   });
 });
 

@@ -45,6 +45,7 @@ export default function RootLayout() {
         <Stack.Screen name="plan/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="calendar" options={{ presentation: 'modal' }} />
         <Stack.Screen name="savings" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="pay-summary" options={{ presentation: 'modal' }} />
         <Stack.Screen name="spending" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>

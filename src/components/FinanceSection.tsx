@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -9,6 +10,7 @@ import {
   type Finance,
   type TaxKey,
 } from '@/store/settings';
+import { formatShortDate } from '@/timecard/dates';
 import { radius, space, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -63,6 +65,19 @@ export function FinanceSection() {
         For the Money tab: what comes out of your pay and what&apos;s left after bills. Copy the
         rates from a recent pay stub. Estimates only, kept on this device.
       </AppText>
+
+      <View style={card}>
+        <AppText variant="bodyStrong">Pay summary from work</AppText>
+        <AppText variant="caption" tone="muted">
+          {finance.paySummary
+            ? `Entered through ${formatShortDate(finance.paySummary.asOf)}. The Money tab's Year view shows it next to the estimate.`
+            : "Type in the year-to-date totals from your pay summary or latest pay stub, and Punch'd works out your hourly rate, taxes and 401(k) for you."}
+        </AppText>
+        <Button
+          label={finance.paySummary ? 'Update pay summary' : 'Enter pay summary'}
+          onPress={() => router.push('/pay-summary')}
+        />
+      </View>
 
       <Labeled label="Paid">
         <ChoiceChips
@@ -188,6 +203,38 @@ export function FinanceSection() {
             }
           />
         ))}
+      </View>
+
+      <AppText variant="label">Company 401(k) match</AppText>
+      <View style={card}>
+        <View style={styles.row}>
+          <AppText style={styles.grow}>What the company puts in</AppText>
+          <View style={styles.amount}>
+            <NumberField
+              label="Company 401(k) match"
+              unit={finance.matchUnit === 'percent' ? 'percent' : 'dollars'}
+              max={finance.matchUnit === 'percent' ? 100 : 1_000_000}
+              value={finance.match ?? 0}
+              onChange={(match) => set({ match })}
+            />
+          </View>
+        </View>
+        <ChoiceChips
+          label="Company match: how it's given"
+          clearable={false}
+          options={UNITS.map(([, l]) => l)}
+          value={UNITS.find(([k]) => k === (finance.matchUnit ?? 'percent'))?.[1] ?? UNITS[0][1]}
+          onChange={(l) => {
+            const next = UNITS.find(([, x]) => x === l)?.[0] ?? 'percent';
+            const was = (finance.matchUnit ?? 'percent') === 'percent';
+            if (next === finance.matchUnit) return;
+            set({ matchUnit: next, ...(was !== (next === 'percent') ? { match: 0 } : {}) });
+          }}
+        />
+        <AppText variant="caption" tone="muted">
+          Optional. Leave it at 0 if there&apos;s no match. It goes into your 401(k), not your
+          paycheck, so the Money tab shows it apart and doesn&apos;t add it to take-home.
+        </AppText>
       </View>
 
       <AppText variant="label">Bills</AppText>

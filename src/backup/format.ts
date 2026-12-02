@@ -23,6 +23,7 @@ import {
   type Deduction,
   type Driving,
   type Finance,
+  type PaySummary,
   type Partner,
   type TaxKey,
   type OvertimeRule,
@@ -369,6 +370,31 @@ export function readPurchases(v: unknown): Purchase[] {
     : [];
 }
 
+const PAY_SUMMARY_FIELDS = [
+  'gross',
+  'hours',
+  'regularPay',
+  'federal',
+  'state',
+  'local',
+  'socialSecurity',
+  'medicare',
+  'retirement',
+  'otherPretax',
+  'afterTax',
+  'match',
+] as const;
+
+/** A pay summary needs its day and gross pay; other bad numbers count as 0. */
+function readPaySummary(v: unknown): PaySummary | null {
+  if (!isObject(v) || !isDateKey(v.asOf)) return null;
+  const gross = money(v.gross);
+  if (!gross) return null;
+  const out = { asOf: v.asOf } as PaySummary;
+  for (const k of PAY_SUMMARY_FIELDS) out[k] = money(v[k]) ?? 0;
+  return out;
+}
+
 function readFinance(v: unknown): Finance | null {
   if (!isObject(v)) return null;
   const deductions: Deduction[] = Array.isArray(v.deductions)
@@ -412,7 +438,15 @@ function readFinance(v: unknown): Finance | null {
     deductions,
     bills,
     savings: readSavings(v.savings),
+    ...readMatch(v.match, v.matchUnit),
+    paySummary: readPaySummary(v.paySummary),
   };
+}
+
+function readMatch(amount: unknown, unit: unknown): Pick<Finance, 'match' | 'matchUnit'> {
+  const matchUnit = unit === 'paycheck' || unit === 'month' ? unit : 'percent';
+  const match = matchUnit === 'percent' ? pct(amount, 0) : (money(amount) ?? 0);
+  return { match, matchUnit };
 }
 
 function readDriving(v: unknown): Driving | null {

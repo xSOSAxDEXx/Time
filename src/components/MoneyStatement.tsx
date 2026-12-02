@@ -76,10 +76,29 @@ export function MoneyStatement({
       ? partner.bills.map((b) => ({ label: `${b.name} (${who})`, amount: item(`pbill:${b.id}`) }))
       : []),
   ];
-  const spent: Line[] = Object.entries(m.items)
-    .filter(([k]) => k.startsWith('spend:'))
-    .map(([k, amount]) => ({ label: k.slice(6), amount }))
+  // Each category: what was bought, plus what's expected for days no statement covers yet.
+  const categories = new Set(
+    Object.keys(m.items)
+      .filter((k) => k.startsWith('spend:') || k.startsWith('expect:'))
+      .map((k) => k.slice(k.indexOf(':') + 1))
+      .filter((c) => c !== 'Gas'),
+  );
+  const spent: Line[] = [...categories]
+    .map((label) => {
+      const bought = item(`spend:${label}`);
+      const expected = item(`expect:${label}`);
+      return {
+        label,
+        amount: bought + expected,
+        note: expected
+          ? bought
+            ? `${formatMoney(bought)} so far + ${formatMoney(expected)} expected`
+            : `${formatMoney(expected)} expected`
+          : undefined,
+      };
+    })
     .sort((a, b) => b.amount - a.amount);
+  const cardGas = m.cardGas + m.expectedGas;
   const miles = driving ? driving.miles + driving.commuteMiles : 0;
   const workMiles = miles;
   const each = perPaycheck(m, finance.paySchedule);
@@ -187,13 +206,26 @@ export function MoneyStatement({
         title="Gas"
         sign="−"
         lines={
-          m.cardGas > 0
+          cardGas > 0
             ? [
-                {
-                  label: 'On your card',
-                  amount: m.cardGas,
-                  note: 'Gas purchases on your statements',
-                },
+                ...(m.cardGas > 0
+                  ? [
+                      {
+                        label: 'On your card',
+                        amount: m.cardGas,
+                        note: 'Gas purchases on your statements',
+                      },
+                    ]
+                  : []),
+                ...(m.expectedGas > 0
+                  ? [
+                      {
+                        label: 'Expected',
+                        amount: m.expectedGas,
+                        note: 'Your usual gas, for days not on a statement yet',
+                      },
+                    ]
+                  : []),
               ]
             : gasSet && miles
               ? [
@@ -234,12 +266,12 @@ export function MoneyStatement({
                 />
               ) : null}
               <Row label="Work driving" amount={m.commuteGas + m.tripGas} strong />
-              {m.cardGas > 0 ? (
+              {cardGas > 0 ? (
                 <Row
                   label="Rest of your card gas"
-                  amount={Math.max(0, m.cardGas - m.commuteGas - m.tripGas)}
+                  amount={Math.max(0, cardGas - m.commuteGas - m.tripGas)}
                   note={
-                    m.commuteGas + m.tripGas > m.cardGas
+                    m.commuteGas + m.tripGas > cardGas
                       ? 'Work driving is more than the gas on your card: some was likely paid another way.'
                       : 'Personal driving'
                   }
@@ -284,14 +316,34 @@ export function MoneyStatement({
         </AppText>
       </View>
 
-      {reimbursement != null && reimbursement > 0 ? (
+      {(reimbursement != null && reimbursement > 0) || m.match > 0.004 ? (
         <View style={[styles.aside, { backgroundColor: colors.surfaceSoft }]}>
           <AppText variant="label">Not counted above</AppText>
-          <Row label="Mileage reimbursement" amount={reimbursement} />
-          <AppText variant="caption" tone="muted">
-            For drives logged as work, at your rate per mile. Not every employer pays it, so add it
-            yourself if yours does.
-          </AppText>
+          {m.match > 0.004 ? (
+            <>
+              <Row
+                label="Company 401(k) match"
+                amount={m.match}
+                note="Goes into your 401(k), not your paycheck"
+              />
+              {m.retirement > 0.004 ? (
+                <Row
+                  label="Into your 401(k)"
+                  amount={m.retirement + m.match}
+                  note={`${formatMoney(m.retirement)} from your pay + the match`}
+                />
+              ) : null}
+            </>
+          ) : null}
+          {reimbursement != null && reimbursement > 0 ? (
+            <>
+              <Row label="Mileage reimbursement" amount={reimbursement} />
+              <AppText variant="caption" tone="muted">
+                For drives logged as work, at your rate per mile. Not every employer pays it, so add
+                it yourself if yours does.
+              </AppText>
+            </>
+          ) : null}
         </View>
       ) : null}
     </View>

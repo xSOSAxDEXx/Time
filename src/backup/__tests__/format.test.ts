@@ -93,6 +93,23 @@ describe("Punch'd backups", () => {
             unit: 'percent' as const,
           },
         ],
+        match: 4.5,
+        matchUnit: 'percent' as const,
+        paySummary: {
+          asOf: '2030-01-08',
+          gross: 2000,
+          hours: 40,
+          regularPay: 1000,
+          federal: 150,
+          state: 0,
+          local: 0,
+          socialSecurity: 124,
+          medicare: 29,
+          retirement: 120,
+          otherPretax: 0,
+          afterTax: 5,
+          match: 90,
+        },
       },
       driving: {
         mpg: 28,
@@ -207,6 +224,9 @@ describe("Punch'd backups", () => {
             { name: 'Health', kind: 'health', unit: 'paycheck', amount: 80, pretax: true },
           ],
           bills: [{ name: 'Rent', amount: 'lots', per: 'month' }],
+          match: 250,
+          matchUnit: 'percent',
+          paySummary: { asOf: '2030-01-08', gross: 2000, federal: -5, medicare: 'lots' },
         },
         partner: {
           enabled: 'yes',
@@ -241,6 +261,10 @@ describe("Punch'd backups", () => {
       taxUnits: { state: 'paycheck' },
       ficaPct: 7.65,
       deductions: [{ name: 'Health', kind: 'health', unit: 'paycheck', amount: 80, pretax: true }],
+      match: 0,
+      matchUnit: 'percent',
+      // Bad numbers in a pay summary count as 0; it needs a day and gross pay.
+      paySummary: { asOf: '2030-01-08', gross: 2000, federal: 0, medicare: 0, hours: 0 },
       bills: [],
     });
     expect(r.settings.partner).toEqual({

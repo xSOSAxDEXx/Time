@@ -78,6 +78,34 @@ export type AmountUnit = 'percent' | 'paycheck' | 'month';
 export type TaxKey = 'federal' | 'state' | 'local' | 'fica';
 
 /**
+ * The year-to-date totals from a work pay summary, typed in (owner request,
+ * 2 Dec 2026). Punch'd works out the rates in Settings from them, and the
+ * Money tab's Year view shows them as the real pay so far. Dollars, except
+ * `hours`.
+ */
+export type PaySummary = {
+  /** The day the summary runs to. */
+  asOf: DateKey;
+  gross: number;
+  /** Regular hours and regular pay, for the hourly rate. 0 if not given. */
+  hours: number;
+  regularPay: number;
+  federal: number;
+  state: number;
+  local: number;
+  socialSecurity: number;
+  medicare: number;
+  /** Your 401(k) or other retirement, before tax. */
+  retirement: number;
+  /** Health, dental, vision, HSA… taken before tax. */
+  otherPretax: number;
+  /** Anything else taken out after tax. */
+  afterTax: number;
+  /** What the company put in your 401(k). Not part of your pay. */
+  match: number;
+};
+
+/**
  * Finance and bills (CLAUDE.md §3.12). Each tax is a percentage of pay
  * unless `taxUnits` says it's dollars per paycheck or per month (the
  * `…Pct` fields then hold the dollars).
@@ -95,6 +123,15 @@ export type Finance = {
   bills: Bill[];
   /** Savings accounts and what each paycheck puts in them. */
   savings: SavingsAccount[];
+  /**
+   * The company's 401(k) match (owner request, 2 Dec 2026): % of pay, or
+   * dollars per paycheck or month. 0 = none. Goes into the 401(k), so it's
+   * shown apart and never added to take-home.
+   */
+  match: number;
+  matchUnit: AmountUnit;
+  /** Totals from the work pay summary, or null. */
+  paySummary: PaySummary | null;
 };
 
 export const DEFAULT_FINANCE: Finance = {
@@ -106,6 +143,9 @@ export const DEFAULT_FINANCE: Finance = {
   deductions: [],
   bills: [],
   savings: [],
+  match: 0,
+  matchUnit: 'percent',
+  paySummary: null,
 };
 
 /**

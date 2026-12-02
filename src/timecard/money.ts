@@ -19,6 +19,12 @@
  *   estimate from miles. The work part (daily commute on each day with a
  *   start time, plus logged work drives) is always worked out from the
  *   miles, MPG and gas price, so it can be told apart from the rest.
+ * - Expected spending (owner request, 2 Dec 2026): for days after the last
+ *   purchase on an imported statement, each category's average over the
+ *   last whole months the statements cover is counted for those days, so
+ *   "left over" isn't a surprise when the next statement comes. Importing
+ *   it replaces the expected amount with what was really spent.
+ * - Company 401(k) match: shown apart, never part of take-home.
  * - Left over = take-home − saved − bills − gas − spending (other than gas). With a partner
  *   included, their take-home is added and their bills taken off too.
  * - Amounts per paycheck, week or year are spread evenly over the months.
@@ -33,6 +39,7 @@ import type {
   Finance,
   Partner,
   PaySchedule,
+  PaySummary,
   Route,
   SavingsAccount,
   TaxKey,
@@ -162,8 +169,15 @@ export type Money = {
   /** The work part of the estimate: the daily commute, and logged work drives. */
   commuteGas: number;
   tripGas: number;
-  /** Purchases outside the bills, other than gas (refunds taken off). */
+  /** Purchases outside the bills, other than gas (refunds taken off), expected included. */
   spending: number;
+  /** The expected part of `spending`, and of the gas, for days no statement covers yet. */
+  expected: number;
+  expectedGas: number;
+  /** The company's 401(k) match: not part of take-home. */
+  match: number;
+  /** Your own retirement deductions (part of `deductions`). */
+  retirement: number;
   /** A partner's take-home and bills (0 unless they're included). */
   partnerTakeHome: number;
   partnerBills: number;
@@ -173,7 +187,8 @@ export type Money = {
   months: number;
   /**
    * Each line behind the totals: `ded:<id>`, `bill:<id>`, `pbill:<id>`,
-   * `save:<id>` and `spend:<category>`, in dollars.
+   * `save:<id>`, `spend:<category>` (bought) and `expect:<category>`
+   * (expected, gas included), in dollars.
    */
   items: Record<string, number>;
 };
@@ -197,6 +212,10 @@ export const NO_MONEY: Money = {
   commuteGas: 0,
   tripGas: 0,
   spending: 0,
+  expected: 0,
+  expectedGas: 0,
+  match: 0,
+  retirement: 0,
   partnerTakeHome: 0,
   partnerBills: 0,
   leftOver: 0,
@@ -246,6 +265,8 @@ export function moneyFrom(
   gas = 0,
   partner?: Partner,
   spent?: SpendingTotals,
+  /** Expected spending by category for days no statement covers yet. */
+  expected: Record<string, number> = {},
 ): Money {
   const items: Record<string, number> = {};
   const amount = (d: Deduction) =>
@@ -253,12 +274,14 @@ export function moneyFrom(
       ? (gross * d.amount) / 100
       : perMonth(d.amount, d.unit, finance.paySchedule) * share;
   let deductions = 0;
+  let retirement = 0;
   let beforeIncomeTax = 0;
   let beforeFica = 0;
   for (const d of finance.deductions) {
     const a = amount(d);
     items[`ded:${d.id}`] = a;
     deductions += a;
+    if (d.kind === 'retirement') retirement += a;
     if (d.pretax) {
       beforeIncomeTax += a;
       if (d.kind !== 'retirement') beforeFica += a;
@@ -309,8 +332,20 @@ export function moneyFrom(
     if (category === GAS) cardGas = n;
     else items[`spend:${category}`] = n;
   }
-  const spending = (spent?.total ?? 0) - cardGas;
-  const gasOff = cardGas > 0 ? cardGas : gas;
+  let expectedOther = 0;
+  for (const [category, n] of Object.entries(expected)) {
+    if (n <= 0) continue;
+    items[`expect:${category}`] = n;
+    if (category !== GAS) expectedOther += n;
+  }
+  const expectedGas = Math.max(0, expected[GAS] ?? 0);
+  const spending = (spent?.total ?? 0) - cardGas + expectedOther;
+  // Card gas (bought and expected) when there is any; else the estimate from miles.
+  const gasOff = cardGas + expectedGas > 0 ? cardGas + expectedGas : gas;
+  const match =
+    finance.matchUnit === 'percent' || !finance.matchUnit
+      ? (gross * (finance.match ?? 0)) / 100
+      : perMonth(finance.match, finance.matchUnit, finance.paySchedule) * share;
   return {
     gross,
     paidHours: 0,
@@ -330,6 +365,10 @@ export function moneyFrom(
     commuteGas: 0,
     tripGas: 0,
     spending,
+    expected: expectedOther,
+    expectedGas,
+    match,
+    retirement,
     partnerTakeHome,
     partnerBills,
     leftOver: takeHome + partnerTakeHome - saved - bills - partnerBills - gasOff - spending,
@@ -378,6 +417,7 @@ export function yearMoney(
   partner?: Partner,
   purchases: Purchase[] = [],
 ): MonthMoney[] {
+  const expect = expectedSpending(purchases);
   return Array.from({ length: 12 }, (_, m) => {
     const first = toKey(new Date(year, m, 1));
     const last = toKey(new Date(year, m, daysIn(year, m)));
@@ -400,6 +440,7 @@ export function yearMoney(
       driving,
       partner,
       purchases,
+      expect,
     );
     return { month, first, last, money, driving: drive, share };
   });
@@ -416,6 +457,7 @@ export function periodMoney(
   driving: Driving,
   partner?: Partner,
   purchases: Purchase[] = [],
+  expect: ExpectedSpending | null = null,
 ): { money: Money; driving: DrivingTotals } {
   const pay = rangePay(entries, from, to, rule);
   const drive = drivingTotals(entries, from, to, driving);
@@ -426,12 +468,167 @@ export function periodMoney(
     drive.gas ?? 0,
     partner,
     spendingBetween(purchases, from, to),
+    expectedBetween(expect, from, to),
   );
   money.paidHours = pay.regularHours + pay.overtimeHours + pay.paidTimeOffHours;
   money.commuteGas = driveCosts(drive.commuteMiles, driving).gas ?? 0;
   money.tripGas = driveCosts(drive.miles, driving).gas ?? 0;
   money.unpaidHours = pay.unpaidHours;
   return { money, driving: drive };
+}
+
+export type ExpectedSpending = {
+  /** The last day an imported statement has a purchase on. */
+  through: DateKey;
+  /** Whole months averaged. */
+  months: number;
+  /** Each category's average a month (refunds taken off). */
+  perMonth: Record<string, number>;
+};
+
+/** How many whole months back the expected spending averages. */
+export const EXPECT_MONTHS = 6;
+
+/**
+ * What a month usually costs in each category, from the last whole months
+ * (up to six) that imported statements cover. Null with no statement, or no
+ * whole month yet. Purchases typed in by hand count in those months, but
+ * don't move `through`.
+ */
+export function expectedSpending(purchases: Purchase[]): ExpectedSpending | null {
+  let through = '';
+  let start = '';
+  for (const p of purchases) {
+    if (p.source !== 'statement') continue;
+    if (p.date > through) through = p.date;
+    if (!start || p.date < start) start = p.date;
+  }
+  if (!through) return null;
+  const t = fromKey(through);
+  // The last whole month covered: this one if `through` is its last day.
+  const y = t.getFullYear();
+  let m = t.getMonth() - (t.getDate() === daysIn(y, t.getMonth()) ? 0 : 1);
+  const totals: Record<string, number> = {};
+  let months = 0;
+  for (let i = 0; i < EXPECT_MONTHS; i++, m--) {
+    const first = toKey(new Date(y, m, 1));
+    // A month the statements start partway through (more than 5 days in) isn't whole.
+    if (start > addDays(first, 5)) break;
+    const last = toKey(new Date(y, m + 1, 0));
+    const spent = spendingBetween(purchases, first, last);
+    if (!spent.count) continue;
+    months++;
+    for (const [c, n] of spent.byCategory) totals[c] = (totals[c] ?? 0) + n;
+  }
+  if (!months) return null;
+  const perMonth: Record<string, number> = {};
+  for (const [c, n] of Object.entries(totals)) if (n > 0) perMonth[c] = n / months;
+  return { through, months, perMonth };
+}
+
+/**
+ * The expected spending for the days from `from` to `to` (within one month)
+ * that come after `expect.through`: each category's monthly average times
+ * those days' share of the month.
+ */
+export function expectedBetween(
+  expect: ExpectedSpending | null,
+  from: DateKey,
+  to: DateKey,
+): Record<string, number> {
+  if (!expect) return {};
+  const start = expect.through >= from ? addDays(expect.through, 1) : from;
+  if (start > to) return {};
+  const days = Math.round((fromKey(to).getTime() - fromKey(start).getTime()) / 86_400_000) + 1;
+  const f = fromKey(from);
+  const part = days / daysIn(f.getFullYear(), f.getMonth());
+  const out: Record<string, number> = {};
+  for (const [c, n] of Object.entries(expect.perMonth)) out[c] = n * part;
+  return out;
+}
+
+/** Rates worked out from a pay summary, as % (two decimals). Null when it can't be told. */
+export type SummaryRates = {
+  hourlyRate: number | null;
+  federalPct: number;
+  statePct: number;
+  localPct: number;
+  ficaPct: number | null;
+  retirementPct: number;
+  matchPct: number;
+};
+
+const pct2 = (part: number, whole: number) =>
+  whole > 0 ? Math.round((part / whole) * 10_000) / 100 : 0;
+
+/**
+ * The rates in Settings that would give a pay summary's totals: income
+ * taxes as a % of pay after before-tax deductions, Social Security +
+ * Medicare as a % of pay after before-tax health ones (retirement doesn't
+ * lower them), the 401(k) and match as a % of gross pay.
+ */
+export function ratesFromSummary(s: PaySummary): SummaryRates {
+  const taxable = s.gross - s.retirement - s.otherPretax;
+  const ficaPay = s.gross - s.otherPretax;
+  return {
+    hourlyRate:
+      s.hours > 0 && s.regularPay > 0 ? Math.round((s.regularPay / s.hours) * 100) / 100 : null,
+    federalPct: pct2(s.federal, taxable),
+    statePct: pct2(s.state, taxable),
+    localPct: pct2(s.local, taxable),
+    ficaPct:
+      s.socialSecurity + s.medicare > 0 ? pct2(s.socialSecurity + s.medicare, ficaPay) : null,
+    retirementPct: pct2(s.retirement, s.gross),
+    matchPct: pct2(s.match, s.gross),
+  };
+}
+
+/**
+ * Finance settings with the rates from a pay summary filled in: the income
+ * taxes and Social Security + Medicare as a % of pay, the before-tax 401(k)
+ * (the first one, else a new "401(k)") as a % of pay, and the match when
+ * the summary has one. The summary itself is kept too. Other deductions
+ * are left as they are: a summary's total can't say what each one is.
+ */
+export function financeFromSummary(finance: Finance, s: PaySummary, newId: () => string): Finance {
+  const r = ratesFromSummary(s);
+  const taxUnits = { ...finance.taxUnits };
+  for (const k of ['federal', 'state', 'local', 'fica'] as const) delete taxUnits[k];
+  let deductions = finance.deductions;
+  if (s.retirement > 0) {
+    const i = deductions.findIndex((d) => d.kind === 'retirement' && d.pretax);
+    const k401 = { amount: r.retirementPct, unit: 'percent' as const };
+    deductions =
+      i >= 0
+        ? deductions.map((d, j) => (j === i ? { ...d, ...k401 } : d))
+        : [
+            ...deductions,
+            { id: newId(), name: '401(k)', kind: 'retirement', pretax: true, ...k401 },
+          ];
+  }
+  return {
+    ...finance,
+    federalPct: r.federalPct,
+    statePct: r.statePct,
+    localPct: r.localPct,
+    ficaPct: r.ficaPct ?? finance.ficaPct,
+    taxUnits,
+    deductions,
+    ...(s.match > 0 ? { match: r.matchPct, matchUnit: 'percent' as const } : {}),
+    paySummary: s,
+  };
+}
+
+/** A pay summary's totals: taxes, deductions and take-home. */
+export function summaryTotals(s: PaySummary) {
+  const taxes = s.federal + s.state + s.local + s.socialSecurity + s.medicare;
+  const deductions = s.retirement + s.otherPretax + s.afterTax;
+  return {
+    taxes,
+    deductions,
+    takeHome: s.gross - taxes - deductions,
+    into401k: s.retirement + s.match,
+  };
 }
 
 export type AccountNow = {

@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 2 Dec 2026 (Money tab redone, savings accounts, spending)._
+_Last updated: 2 Dec 2026 (expected spending, pay summary, 401(k) match)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,24 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## Expected spending, pay summary and 401(k) match (2 Dec 2026, owner request)
+
+- **Expected spending:** the owner didn't want "left over" to look better
+  than it is until the next statement arrives. For days after the last
+  statement purchase, each category's average over the last whole months
+  the statements cover (up to 6) is counted for those days
+  (`expectedSpending`, `expectedBetween` in `money.ts`), shown as
+  "expected" on the Money tab and replaced when the statement is imported.
+- **Pay summary** (`pay-summary` screen, `finance.paySummary`): the owner
+  typed-in year-to-date totals; "Save and fill in my settings" sets the
+  hourly rate, tax %s, before-tax 401(k) % and match
+  (`financeFromSummary`). The Year view shows the real totals.
+- **Company 401(k) match** (`finance.match`, `matchUnit`; optional, owner
+  request): shown under "Not counted above" with what goes into the
+  401(k) in all; never part of take-home.
+- The owner's own year (card statements and pay summary) was put into a
+  private spreadsheet and statement CSV for them, outside the repo.
 
 ## Gas split and categories (2 Dec 2026, owner request)
 
