@@ -65,17 +65,29 @@ describe('day editor', () => {
 
   it('logs a day off with a type', async () => {
     await openDay();
-    await fireEvent.changeText(screen.getByLabelText('Time off, in hours'), '8');
+    await fireEvent.changeText(screen.getByLabelText('Time off, in hours'), '6');
     await fireEvent(screen.getByLabelText('Time off, in hours'), 'blur');
+    await fireEvent.press(screen.getByRole('radio', { name: 'PTO' }));
+    // Hours already typed are kept.
+    expect(useEntries.getState().entries['2030-01-07']).toMatchObject({
+      timeOffHours: 6,
+      timeOffType: 'PTO',
+    });
+    // Tapping the chosen chip again removes the time off.
+    await fireEvent.press(screen.getByRole('radio', { name: 'PTO' }));
+    expect(useEntries.getState().entries['2030-01-07']).toBeUndefined();
+  });
+
+  it('picking a type fills a full day; half a day is one more tap', async () => {
+    await openDay();
     await fireEvent.press(screen.getByRole('radio', { name: 'PTO' }));
     expect(useEntries.getState().entries['2030-01-07']).toMatchObject({
       timeOffHours: 8,
       timeOffType: 'PTO',
     });
-    expect(screen.getByText('8.00')).toBeOnTheScreen();
-    // Tapping the chosen chip again clears it.
-    await fireEvent.press(screen.getByRole('radio', { name: 'PTO' }));
-    expect(useEntries.getState().entries['2030-01-07'].timeOffType).toBe('');
+    expect(screen.getByRole('radio', { name: 'Full day (8 h)' })).toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Half day (4 h)' }));
+    expect(useEntries.getState().entries['2030-01-07'].timeOffHours).toBe(4);
   });
 
   it('notes an overnight shift and shows min clock out on the next day', async () => {
@@ -87,11 +99,14 @@ describe('day editor', () => {
     expect(screen.getByText('8.00')).toBeOnTheScreen();
   });
 
-  it('saves a comment', async () => {
+  it('saves a comment as you type, and when closing mid-sentence', async () => {
     await openDay();
     await fireEvent.changeText(screen.getByLabelText('Comment'), 'Training all day');
-    await fireEvent(screen.getByLabelText('Comment'), 'blur');
+    await act(() => jest.advanceTimersByTime(700));
     expect(useEntries.getState().entries['2030-01-07'].comment).toBe('Training all day');
+    await fireEvent.changeText(screen.getByLabelText('Comment'), 'Training all day, then');
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(useEntries.getState().entries['2030-01-07'].comment).toBe('Training all day, then');
   });
 
   it('clears the day only on a second tap', async () => {

@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BreaksEditor } from '@/components/BreaksEditor';
 import { Button } from '@/components/Button';
 import { ChoiceChips } from '@/components/ChoiceChips';
+import { CommentField } from '@/components/CommentField';
 import { NumberField } from '@/components/NumberField';
 import { Screen } from '@/components/Screen';
+import { Section } from '@/components/Section';
 import { TripsEditor } from '@/components/TripsEditor';
 import { TimeField } from '@/components/TimeField';
 import { useNow } from '@/hooks/useNow';
@@ -40,8 +41,9 @@ import {
   minutesToHours,
 } from '@/timecard/dates';
 import { formatBreak, usualBreakTime } from '@/timecard/breaks';
+import { pickTimeOffType, timeOffAmounts } from '@/timecard/timeOff';
 import { isEmptyEntry, type Travel } from '@/timecard/types';
-import { radius, space, type, useTheme } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
 
 function Field({
   label,
@@ -77,8 +79,6 @@ export default function DayScreen() {
   const usualBreakHours = minutesToHours(usualBreakMinutes);
   const { armed, confirm } = useSoftConfirm();
   const entry = date ? entryFor(entries, date) : null;
-  // The comment being typed; null when not editing, so the saved one shows.
-  const [draft, setDraft] = useState<string | null>(null);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const go = (days: number) => date && router.setParams({ date: addDays(date, days) });
@@ -102,11 +102,8 @@ export default function DayScreen() {
   const soFar = hoursSoFar(entry, now);
   const left = hoursLeft(entry, now, requiredHours, usualBreakHours);
   const usingUsualBreak = plannedBreak(entry, usualBreakHours) !== entry.breakHours;
-  const saveComment = () => {
-    if (draft != null && draft !== entry.comment) update({ comment: draft });
-    setDraft(null);
-  };
   const total = totalWorked(entry);
+  const amounts = timeOffAmounts(requiredHours);
   const min = minClockOut(entry, requiredHours, usualBreakHours);
   const met = metMinClockOut(entry, requiredHours);
 
@@ -241,53 +238,78 @@ export default function DayScreen() {
         </View>
       </View>
 
-      <View style={styles.pair}>
-        <Field label="Start shift">
-          <TimeField
-            label="Start shift"
-            value={entry.start}
-            onChange={(start) => update({ start })}
-          />
-        </Field>
-        <Field label="End shift">
-          <TimeField label="End shift" value={entry.end} onChange={(end) => update({ end })} />
-        </Field>
-      </View>
-      {isOvernight(entry) ? (
-        <AppText variant="caption" tone="muted">
-          Overnight shift: ends the next day.
-        </AppText>
-      ) : null}
-      {entry.start || entry.end ? (
+      <Section title="Shift">
         <View style={styles.pair}>
-          {entry.start ? (
-            <Button variant="quiet" label="Clear start" onPress={() => update({ start: '' })} />
-          ) : null}
-          {entry.end ? (
-            <Button variant="quiet" label="Clear end" onPress={() => update({ end: '' })} />
-          ) : null}
+          <Field label="Start shift">
+            <TimeField
+              label="Start shift"
+              value={entry.start}
+              onChange={(start) => update({ start })}
+            />
+          </Field>
+          <Field label="End shift">
+            <TimeField label="End shift" value={entry.end} onChange={(end) => update({ end })} />
+          </Field>
         </View>
-      ) : null}
+        {isOvernight(entry) ? (
+          <AppText variant="caption" tone="muted">
+            Overnight shift: ends the next day.
+          </AppText>
+        ) : null}
+        {entry.start || entry.end ? (
+          <View style={styles.pair}>
+            {entry.start ? (
+              <Button variant="quiet" label="Clear start" onPress={() => update({ start: '' })} />
+            ) : null}
+            {entry.end ? (
+              <Button variant="quiet" label="Clear end" onPress={() => update({ end: '' })} />
+            ) : null}
+          </View>
+        ) : null}
+        <View style={styles.pair}>
+          <Field grow label="Break (min)">
+            <NumberField
+              label="Break"
+              unit="minutes"
+              value={hoursToMinutes(entry.breakHours)}
+              onChange={(m) => update({ breakHours: minutesToHours(m) })}
+            />
+          </Field>
+          <Field grow label="Remote (h)">
+            <NumberField
+              label="Remote or outside work"
+              unit="hours"
+              max={24}
+              value={entry.remoteHours}
+              onChange={(remoteHours) => update({ remoteHours })}
+            />
+          </Field>
+        </View>
+        <Field label="Break times">
+          <BreaksEditor entry={entry} onChange={update} />
+        </Field>
+      </Section>
 
-      <View style={styles.pair}>
-        <Field grow label="Break (min)">
-          <NumberField
-            label="Break"
-            unit="minutes"
-            value={hoursToMinutes(entry.breakHours)}
-            onChange={(m) => update({ breakHours: minutesToHours(m) })}
-          />
-        </Field>
-        <Field grow label="Remote (h)">
-          <NumberField
-            label="Remote or outside work"
-            unit="hours"
-            max={24}
-            value={entry.remoteHours}
-            onChange={(remoteHours) => update({ remoteHours })}
-          />
-        </Field>
-        <Field grow label="Time off (h)">
+      <Section title="Time off">
+        <AppText variant="caption" tone="muted">
+          Pick a type and the rest of the day is filled in. Tap it again to remove the time off.
+        </AppText>
+        <ChoiceChips
+          label="Time off type"
+          options={timeOffTypes}
+          value={entry.timeOffType}
+          onChange={(t) => update(pickTimeOffType(entry, t, requiredHours))}
+        />
+        <ChoiceChips
+          label="How much time off"
+          clearable={false}
+          options={amounts.map((a) => a.label)}
+          value={amounts.find((a) => a.hours === entry.timeOffHours)?.label ?? ''}
+          onChange={(label) =>
+            update({ timeOffHours: amounts.find((a) => a.label === label)?.hours ?? 0 })
+          }
+        />
+        <Field label="Hours off">
           <NumberField
             label="Time off"
             unit="hours"
@@ -296,55 +318,33 @@ export default function DayScreen() {
             onChange={(timeOffHours) => update({ timeOffHours })}
           />
         </Field>
-      </View>
+      </Section>
 
-      <Field label="Break times">
-        <BreaksEditor entry={entry} onChange={update} />
-      </Field>
+      <Section title="Comment">
+        <CommentField key={date} value={entry.comment} onSave={(comment) => update({ comment })} />
+      </Section>
 
-      <Field label="Time off type">
-        <ChoiceChips
-          label="Time off type"
-          options={timeOffTypes}
-          value={entry.timeOffType}
-          onChange={(timeOffType) => update({ timeOffType })}
-        />
-      </Field>
-      <Field label="Travel">
-        <ChoiceChips
-          label="Travel"
-          options={['Yes', 'No']}
-          value={entry.travel}
-          onChange={(travel) => update({ travel: travel as Travel })}
-        />
-      </Field>
-      <Field label="Location">
-        <ChoiceChips
-          label="Location"
-          options={locations}
-          value={entry.location}
-          onChange={(location) => update({ location })}
-        />
-      </Field>
-      <Field label="Drives">
-        <TripsEditor entry={entry} onChange={update} />
-      </Field>
-      <Field label="Comment">
-        <TextInput
-          value={draft ?? entry.comment}
-          onChangeText={setDraft}
-          onBlur={saveComment}
-          multiline
-          accessibilityLabel="Comment"
-          placeholder="Anything worth remembering about this day"
-          placeholderTextColor={colors.textMuted}
-          style={[
-            type.body,
-            styles.comment,
-            { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface },
-          ]}
-        />
-      </Field>
+      <Section title="Where">
+        <Field label="Location">
+          <ChoiceChips
+            label="Location"
+            options={locations}
+            value={entry.location}
+            onChange={(location) => update({ location })}
+          />
+        </Field>
+        <Field label="Travel">
+          <ChoiceChips
+            label="Travel"
+            options={['Yes', 'No']}
+            value={entry.travel}
+            onChange={(travel) => update({ travel: travel as Travel })}
+          />
+        </Field>
+        <Field label="Drives">
+          <TripsEditor entry={entry} onChange={update} />
+        </Field>
+      </Section>
 
       <View style={styles.pair}>
         <Button
@@ -354,15 +354,7 @@ export default function DayScreen() {
           accessibilityHint="Removes everything logged for this day. Tap twice."
           onPress={() => confirm('clear', () => clearDay(date))}
         />
-        <Button
-          grow
-          variant="primary"
-          label="Done"
-          onPress={() => {
-            saveComment();
-            close();
-          }}
-        />
+        <Button grow variant="primary" label="Done" onPress={close} />
       </View>
     </Screen>
   );
@@ -383,11 +375,4 @@ const styles = StyleSheet.create({
   field: { gap: space.xs },
   grow: { flex: 1, minWidth: 96 },
   notice: { gap: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: 1 },
-  comment: {
-    minHeight: 96,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    padding: space.md,
-    textAlignVertical: 'top',
-  },
 });
