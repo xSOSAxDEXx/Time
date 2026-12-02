@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Finance, Partner, PaySchedule } from '@/store/settings';
+import type { Finance, Partner, PaySchedule, SavingsAccount } from '@/store/settings';
 import { formatMiles, perPaycheck, type DrivingTotals, type Money } from '@/timecard/money';
 import { formatMoney, formatRate } from '@/timecard/pay';
 import { radius, space, useTheme } from '@/theme';
@@ -65,12 +65,22 @@ export function MoneyStatement({
     amount: item(`ded:${d.id}`),
     note: d.pretax ? 'before tax' : undefined,
   }));
-  const saved: Line[] = (finance.savings ?? []).map((a) => ({
+  // Savings and investment deposits are money gone; the rest is still to be spent.
+  const accountLine = (a: SavingsAccount): Line => ({
     label: a.name,
     amount: item(`save:${a.id}`),
     note:
-      a.unit === 'percent' ? `${a.amount}% of take-home` : `${formatMoney(a.amount)} a paycheck`,
-  }));
+      a.unit === 'rest'
+        ? 'the rest of take-home'
+        : a.unit === 'percent'
+          ? `${a.amount}% of take-home`
+          : `${formatMoney(a.amount)} a paycheck`,
+  });
+  const saved: Line[] = (finance.savings ?? []).filter((a) => a.saved).map(accountLine);
+  const intoAccounts: Line[] = (finance.savings ?? [])
+    .filter((a) => !a.saved)
+    .map(accountLine)
+    .filter((l) => l.amount > 0.004);
   const bills: Line[] = [
     ...finance.bills.map((b) => {
       const from = (finance.savings ?? []).find((a) => a.id === b.from);
@@ -156,11 +166,16 @@ export function MoneyStatement({
         label="Gross pay"
         amount={m.gross}
         note={[
-          `${hours(m.paidHours)} hours paid at ${
-            rates.length > 1
-              ? `${rates.map(formatRate).join(', then ')} an hour`
-              : `${formatRate(rates[0] ?? 0)} an hour`
-          }`,
+          m.paidHours > 0.004 || m.summaryGross < 0.005
+            ? `${hours(m.paidHours)} hours paid at ${
+                rates.length > 1
+                  ? `${rates.map(formatRate).join(', then ')} an hour`
+                  : `${formatRate(rates[0] ?? 0)} an hour`
+              }`
+            : '',
+          m.summaryGross > 0.004
+            ? `${formatMoney(m.summaryGross)} from your pay summary, for days before your first logged day`
+            : '',
           m.unpaidHours > 0.004 ? `${hours(m.unpaidHours)} hours past the salary cap not paid` : '',
         ]
           .filter(Boolean)
@@ -198,10 +213,10 @@ export function MoneyStatement({
       ) : null}
 
       <Group
-        title="Into savings"
+        title="Into savings and investments"
         sign="−"
         lines={saved}
-        empty="No savings accounts."
+        empty="No savings or investment accounts."
         fix="/savings"
         fixLabel="Add one"
         color={c.saved}
@@ -328,9 +343,20 @@ export function MoneyStatement({
         </AppText>
       </View>
 
-      {(reimbursement != null && reimbursement > 0) || m.match > 0.004 ? (
+      {(reimbursement != null && reimbursement > 0) || m.match > 0.004 || intoAccounts.length ? (
         <View style={[styles.aside, { backgroundColor: colors.surfaceSoft }]}>
           <AppText variant="label">Not counted above</AppText>
+          {intoAccounts.length ? (
+            <>
+              {intoAccounts.map((l) => (
+                <Row key={l.label} label={`Into ${l.label}`} amount={l.amount} note={l.note} />
+              ))}
+              <AppText variant="caption" tone="muted">
+                Where your take-home goes. It&apos;s spent from there, so only the bills and
+                spending above come off it.
+              </AppText>
+            </>
+          ) : null}
           {m.match > 0.004 ? (
             <>
               <Row

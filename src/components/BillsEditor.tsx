@@ -37,11 +37,11 @@ type Props = {
   /** Whose bills, for screen readers when there are two lists, e.g. "Sam's". */
   whose?: string;
   emptyNote: string;
-  /** Savings accounts a bill can be paid from; none shows no choice. */
+  /** Money accounts a bill can be paid from; none shows no choice. */
   accounts?: { id: string; name: string }[];
 };
 
-const FROM_PAY = 'Not from savings';
+const FROM_PAY = 'Not from an account';
 
 /** A list of bills (name, amount, how often), with one-tap presets and the monthly total. */
 export function BillsEditor({ bills, onChange, whose, emptyNote, accounts = [] }: Props) {

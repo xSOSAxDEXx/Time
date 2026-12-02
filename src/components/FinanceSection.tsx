@@ -246,8 +246,8 @@ export function FinanceSection() {
       />
       {finance.savings?.length ? (
         <AppText variant="caption" tone="muted">
-          Pay a bill from a savings account and that account&apos;s balance goes down by it, as your
-          real account does. It still comes off what&apos;s left over each month.
+          Pay a bill from one of your money accounts and that account&apos;s balance goes down by
+          it, as your real account does. It still comes off what&apos;s left over each month.
         </AppText>
       ) : null}
     </Section>

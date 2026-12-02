@@ -340,13 +340,28 @@ function readSavings(v: unknown): SavingsAccount[] {
   return Array.isArray(v)
     ? v.slice(0, MAX_LIST).flatMap((a, i): SavingsAccount[] => {
         if (!isObject(a) || !isString(a.name) || !isDateKey(a.asOf)) return [];
-        const unit = a.unit === 'percent' ? 'percent' : a.unit === 'paycheck' ? 'paycheck' : null;
+        const unit =
+          a.unit === 'percent' || a.unit === 'paycheck' || a.unit === 'rest' ? a.unit : null;
         const amount =
-          unit === 'percent' ? (inRange(a.amount, 0, 100) ? a.amount : null) : money(a.amount);
+          unit === 'rest'
+            ? 0
+            : unit === 'percent'
+              ? inRange(a.amount, 0, 100)
+                ? a.amount
+                : null
+              : money(a.amount);
         const balance = inRange(a.balance, -MAX_MONEY * 10, MAX_MONEY * 10) ? a.balance : null;
         if (!unit || amount == null || balance == null) return [];
         return [
-          { id: id(a.id, i), name: a.name.slice(0, MAX_TEXT), balance, asOf: a.asOf, amount, unit },
+          {
+            id: id(a.id, i),
+            name: a.name.slice(0, MAX_TEXT),
+            balance,
+            asOf: a.asOf,
+            amount,
+            unit,
+            ...(a.saved === true ? { saved: true } : {}),
+          },
         ];
       })
     : [];
@@ -454,6 +469,7 @@ function readFinance(v: unknown): Finance | null {
     deductions,
     bills,
     savings: readSavings(v.savings),
+    ...(isString(v.cardFrom) && v.cardFrom ? { cardFrom: v.cardFrom.slice(0, MAX_TEXT) } : {}),
     ...readMatch(v.match, v.matchUnit),
     paySummary: readPaySummary(v.paySummary),
   };

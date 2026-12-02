@@ -90,12 +90,12 @@ export default function MoneyScreen() {
     [entries, year, today, rule, finance, driving, first, partner, purchases],
   );
   const expect = useMemo(() => expectedSpending(purchases), [purchases]);
-  // Savings balances run from the earliest balance day to today.
+  // Account balances run from the earliest balance day to today.
   const earliest = savings.reduce((min, a) => (a.asOf < min ? a.asOf : min), today);
   const sinceBalances = useTimeCard(mondayOf(earliest), addDays(mondayOf(today), 6)).entries;
   const balances = useMemo(
-    () => accountsNow(savings, sinceBalances, today, rule, finance),
-    [savings, sinceBalances, today, rule, finance],
+    () => accountsNow(savings, sinceBalances, today, rule, finance, purchases, first),
+    [savings, sinceBalances, today, rule, finance, purchases, first],
   );
 
   if (!ready) return <Screen>{null}</Screen>;
@@ -338,13 +338,13 @@ export default function MoneyScreen() {
       <View style={card}>
         <View style={styles.headRow}>
           <AppText variant="title" accessibilityRole="header" style={styles.grow}>
-            Savings
+            Accounts
           </AppText>
           <Button label={savings.length ? 'Edit' : 'Add'} onPress={() => router.push('/savings')} />
         </View>
         {balances.length ? (
           <>
-            {balances.map(({ account: a, balance, added, paid }) => (
+            {balances.map(({ account: a, balance, added, billsPaid, cardPaid }) => (
               <View
                 key={a.id}
                 accessible
@@ -353,13 +353,16 @@ export default function MoneyScreen() {
                 <View style={styles.grow}>
                   <AppText variant="bodyStrong">{a.name}</AppText>
                   <AppText variant="caption" tone="muted">
-                    {a.amount
-                      ? a.unit === 'percent'
-                        ? `${a.amount}% of each paycheck`
-                        : `${formatMoney(a.amount)} each paycheck`
-                      : 'Nothing from pay'}
-                    {added > 0.004 || paid > 0.004
-                      ? ` · ${formatMoney(a.balance)} on ${formatShortDate(a.asOf)}${added > 0.004 ? ` + about ${formatDollars(added)}` : ''}${paid > 0.004 ? ` − about ${formatDollars(paid)} bills` : ''} since`
+                    {a.unit === 'rest'
+                      ? 'The rest of each paycheck'
+                      : a.amount
+                        ? a.unit === 'percent'
+                          ? `${a.amount}% of each paycheck`
+                          : `${formatMoney(a.amount)} each paycheck`
+                        : 'Nothing from pay'}
+                    {a.saved ? ' · savings' : ''}
+                    {added > 0.004 || billsPaid > 0.004 || Math.abs(cardPaid) > 0.004
+                      ? ` · ${formatMoney(a.balance)} on ${formatShortDate(a.asOf)}${added > 0.004 ? ` + about ${formatDollars(added)}` : ''}${billsPaid > 0.004 ? ` − about ${formatDollars(billsPaid)} bills` : ''}${Math.abs(cardPaid) > 0.004 ? ` − ${formatDollars(cardPaid)} card` : ''} since`
                       : ` · as of ${formatShortDate(a.asOf)}`}
                   </AppText>
                 </View>
@@ -375,14 +378,14 @@ export default function MoneyScreen() {
               </View>
             ) : null}
             <AppText variant="caption" tone="muted">
-              Estimated today from the balances you entered and the pay logged since. Update a
-              balance to keep it true.
+              Estimated today from the balances you entered, the pay logged since, and the bills and
+              card paid from each. Update a balance to keep it true.
             </AppText>
           </>
         ) : (
           <AppText tone="muted">
-            Add your savings accounts and how much of each paycheck goes into them, and it comes off
-            take-home here.
+            Add your accounts (checking, bills, savings) and how each paycheck is split between
+            them, to keep an estimated balance of each.
           </AppText>
         )}
       </View>

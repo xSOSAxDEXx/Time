@@ -84,6 +84,7 @@ describe("Punch'd backups", () => {
             asOf: '2030-01-02',
             amount: 100,
             unit: 'paycheck' as const,
+            saved: true,
           },
           {
             id: 's2',
@@ -93,7 +94,16 @@ describe("Punch'd backups", () => {
             amount: 5,
             unit: 'percent' as const,
           },
+          {
+            id: 's3',
+            name: 'Bills account',
+            balance: 900,
+            asOf: '2030-01-02',
+            amount: 0,
+            unit: 'rest' as const,
+          },
         ],
+        cardFrom: 's3',
         match: 4.5,
         matchUnit: 'percent' as const,
         paySummary: {

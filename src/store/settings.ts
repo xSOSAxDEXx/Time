@@ -60,14 +60,16 @@ export type Bill = {
   name: string;
   amount: number;
   per: 'week' | 'month' | 'year';
-  /** The savings account it's paid from (owner request, 2 Dec 2026), if any. */
+  /** The money account it's paid from (owner request, 2 Dec 2026), if any. */
   from?: string;
 };
 
 /**
- * A savings account (owner request, 2 Dec 2026): its balance on a day, and
- * what goes into it from each paycheck, as dollars or a % of take-home
- * (like a direct deposit split). Comes out of take-home before bills.
+ * A money account (owner request, 2 Dec 2026; was savings accounts):
+ * checking, bills, savings or investment. Its balance on a day, and what
+ * goes into it from each paycheck, as dollars, a % of take-home or the rest
+ * (like a direct deposit split). Bills and card purchases can be paid from
+ * it. Kept under `finance.savings`, the name it was saved with first.
  */
 export type SavingsAccount = {
   id: string;
@@ -77,7 +79,13 @@ export type SavingsAccount = {
   asOf: DateKey;
   /** Put in from each paycheck: dollars, or % of take-home. 0 for none. */
   amount: number;
-  unit: 'paycheck' | 'percent';
+  /** `rest`: whatever's left of take-home after the other accounts. */
+  unit: 'paycheck' | 'percent' | 'rest';
+  /**
+   * A savings or investment account: what goes in is taken off left over.
+   * Off for checking and bills accounts, where it's still to be spent.
+   */
+  saved?: boolean;
 };
 
 /** How a tax or deduction is given: % of pay, $ per paycheck or $ per month. */
@@ -136,8 +144,10 @@ export type Finance = {
   taxUnits?: Partial<Record<TaxKey, AmountUnit>>;
   deductions: Deduction[];
   bills: Bill[];
-  /** Savings accounts and what each paycheck puts in them. */
+  /** Money accounts and what each paycheck puts in them. */
   savings: SavingsAccount[];
+  /** The money account card purchases are paid from, if any. */
+  cardFrom?: string;
   /**
    * The company's 401(k) match (owner request, 2 Dec 2026): % of pay, or
    * dollars per paycheck or month. 0 = none. Goes into the 401(k), so it's

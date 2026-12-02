@@ -10,32 +10,47 @@ import { DateField } from '@/components/DateField';
 import { NumberField } from '@/components/NumberField';
 import { Screen } from '@/components/Screen';
 import { Labeled } from '@/components/Section';
+import { SwitchRow } from '@/components/SwitchRow';
 import { TextField } from '@/components/TextField';
 import { usePayRule } from '@/hooks/usePayRule';
 import { useTimeCard } from '@/hooks/useTimeCard';
 import { useToday } from '@/hooks/useToday';
+import { useEntries } from '@/store/entries';
 import { useSettings, type SavingsAccount } from '@/store/settings';
+import { useSpending } from '@/store/spending';
 import { addDays, formatShortDate, fromKey, mondayOf } from '@/timecard/dates';
-import { accountsNow } from '@/timecard/money';
+import { accountsNow, firstLoggedDay } from '@/timecard/money';
 import { formatMoney, showsPay } from '@/timecard/pay';
 import { radius, space, useTheme } from '@/theme';
 
-/** A stable empty list, for settings saved before savings existed. */
+/** A stable empty list, for settings saved before accounts existed. */
 const NO_ACCOUNTS: SavingsAccount[] = [];
 
 const UNITS: [SavingsAccount['unit'], string][] = [
   ['paycheck', '$ per paycheck'],
   ['percent', '% of take-home'],
+  ['rest', 'The rest'],
 ];
 
-const PRESETS = ['Emergency fund', 'Savings', 'Vacation', 'Holiday gifts', 'Other savings'];
+/** One-tap starting points: savings and investment ones count as saved. */
+const PRESETS: [string, boolean][] = [
+  ['Checking', false],
+  ['Bills account', false],
+  ['Savings', true],
+  ['Emergency fund', true],
+  ['Investments', true],
+  ['Other account', false],
+];
+
+const NO_CARD = 'Not from an account';
 
 const withYear = (key: string) => `${formatShortDate(key)}, ${fromKey(key).getFullYear()}`;
 
 /**
- * Savings accounts (owner request, 2 Dec 2026): each one's balance and what
- * each paycheck puts in it. The Money tab takes what goes in off take-home
- * and estimates each balance today.
+ * Money accounts (owner request, 2 Dec 2026; were savings accounts): each
+ * one's balance and what each paycheck puts in it, and which one the card
+ * is paid from. The Money tab estimates each balance today; only savings
+ * and investment accounts' deposits come off left over.
  */
 export default function SavingsScreen() {
   const { colors } = useTheme();
@@ -43,16 +58,21 @@ export default function SavingsScreen() {
   const finance = useSettings((s) => s.finance);
   const accounts = finance.savings ?? NO_ACCOUNTS;
   const rule = usePayRule();
+  const purchases = useSpending((s) => s.purchases);
+  const allEntries = useEntries((s) => s.entries);
+  const first = useMemo(() => firstLoggedDay(allEntries), [allEntries]);
   const set = (savings: SavingsAccount[]) => {
     const f = useSettings.getState().finance;
-    // A bill paid from an account that's gone is paid from pay again.
+    // Bills and the card paid from an account that's gone are paid from pay again.
     const ids = new Set(savings.map((a) => a.id));
     const bills = f.bills.map((b) => {
       if (!b.from || ids.has(b.from)) return b;
       const { from: _gone, ...rest } = b;
       return rest;
     });
-    useSettings.getState().update({ finance: { ...f, savings, bills } });
+    const { cardFrom, ...others } = f;
+    const card = cardFrom && ids.has(cardFrom) ? { cardFrom } : {};
+    useSettings.getState().update({ finance: { ...others, ...card, savings, bills } });
   };
   const change = (id: string, patch: Partial<SavingsAccount>) =>
     set(accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)));
@@ -61,8 +81,8 @@ export default function SavingsScreen() {
   const earliest = accounts.reduce((min, a) => (a.asOf < min ? a.asOf : min), today);
   const { entries } = useTimeCard(mondayOf(earliest), addDays(mondayOf(today), 6));
   const now = useMemo(
-    () => accountsNow(accounts, entries, today, rule, finance),
-    [accounts, entries, today, rule, finance],
+    () => accountsNow(accounts, entries, today, rule, finance, purchases, first),
+    [accounts, entries, today, rule, finance, purchases, first],
   );
   const total = now.reduce((s, a) => s + a.balance, 0);
   const card = [styles.card, { borderColor: colors.border, backgroundColor: colors.surface }];
@@ -70,13 +90,13 @@ export default function SavingsScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <AppText variant="title" accessibilityRole="header">
-        Savings accounts
+        Money accounts
       </AppText>
       <AppText tone="muted">
-        Enter each account&apos;s balance and what goes into it from each paycheck (a set amount, or
-        a % of take-home, like a direct deposit split). The Money tab takes it off take-home before
-        bills, and keeps an estimated balance going from the pay you log. Update the balance now and
-        then to keep it true.
+        Checking, bills, savings or investment: enter each account&apos;s balance and what goes into
+        it from each paycheck (a set amount, a % of take-home, or the rest, like a direct deposit
+        split). Bills and card purchases paid from an account come off its balance. Update a balance
+        now and then to keep it true.
       </AppText>
       {!showsPay(rule) ? (
         <AppText tone="warn">
@@ -88,7 +108,7 @@ export default function SavingsScreen() {
         <AppText variant="bodyStrong">Estimated total: {formatMoney(total)}</AppText>
       ) : null}
 
-      {now.map(({ account: a, added, paid, balance }) => (
+      {now.map(({ account: a, added, billsPaid, cardPaid, balance }) => (
         <View key={a.id} style={card}>
           <Labeled label="Name">
             <TextField
@@ -125,7 +145,18 @@ export default function SavingsScreen() {
             </View>
           </View>
           <Labeled label="From each paycheck">
-            <View style={styles.row}>
+            <ChoiceChips
+              label={`${a.name}: how it's given`}
+              clearable={false}
+              options={UNITS.map(([, l]) => l)}
+              value={UNITS.find(([u]) => u === a.unit)?.[1] ?? UNITS[0][1]}
+              onChange={(l) => {
+                const unit = UNITS.find(([, x]) => x === l)?.[0] ?? a.unit;
+                // A % and dollars don't convert, so switching starts at 0.
+                if (unit !== a.unit) change(a.id, { unit, amount: 0 });
+              }}
+            />
+            {a.unit !== 'rest' ? (
               <View style={styles.amount}>
                 <NumberField
                   label={`${a.name}: from each paycheck`}
@@ -135,26 +166,24 @@ export default function SavingsScreen() {
                   onChange={(amount) => change(a.id, { amount })}
                 />
               </View>
-              <ChoiceChips
-                label={`${a.name}: how it's given`}
-                clearable={false}
-                options={UNITS.map(([, l]) => l)}
-                value={UNITS.find(([u]) => u === a.unit)![1]}
-                onChange={(l) => {
-                  const unit = UNITS.find(([, x]) => x === l)?.[0] ?? a.unit;
-                  // A % and dollars don't convert, so switching starts at 0.
-                  if (unit !== a.unit) change(a.id, { unit, amount: 0 });
-                }}
-              />
-            </View>
+            ) : null}
           </Labeled>
+          {a.unit === 'rest' ? (
+            <AppText variant="caption" tone="muted">
+              Gets whatever&apos;s left of each paycheck after the other accounts.
+            </AppText>
+          ) : null}
+          <SwitchRow
+            label="Savings or investment"
+            description="What goes in is money put away, so the Money tab takes it off left over. Leave off for checking and bills accounts: that money is still to be spent."
+            value={!!a.saved}
+            onChange={(saved) => change(a.id, { saved })}
+          />
           <AppText
             variant="caption"
             tone="muted"
             accessibilityLabel={`${a.name}: about ${formatMoney(balance)} now`}>
-            {added > 0.004 || paid > 0.004
-              ? `About ${formatMoney(balance)} now: ${formatMoney(a.balance)} on ${withYear(a.asOf)}${added > 0.004 ? ` + about ${formatMoney(added)} from pay` : ''}${paid > 0.004 ? ` − about ${formatMoney(paid)} of bills paid from it` : ''} since.`
-              : `${formatMoney(balance)} on ${withYear(a.asOf)}.`}
+            {balanceNote(a, added, billsPaid, cardPaid, balance)}
           </AppText>
           <Button
             variant="quiet"
@@ -165,9 +194,9 @@ export default function SavingsScreen() {
         </View>
       ))}
 
-      {!accounts.length ? <AppText tone="muted">No savings accounts yet.</AppText> : null}
+      {!accounts.length ? <AppText tone="muted">No money accounts yet.</AppText> : null}
       <View style={styles.wrap}>
-        {PRESETS.map((name) => (
+        {PRESETS.map(([name, saved]) => (
           <Button
             key={name}
             label={`+ ${name}`}
@@ -175,19 +204,71 @@ export default function SavingsScreen() {
             onPress={() =>
               set([
                 ...accounts,
-                { id: newId(), name, balance: 0, asOf: today, amount: 0, unit: 'paycheck' },
+                {
+                  id: newId(),
+                  name,
+                  balance: 0,
+                  asOf: today,
+                  amount: 0,
+                  unit: 'paycheck',
+                  ...(saved ? { saved } : {}),
+                },
               ])
             }
           />
         ))}
       </View>
+      {accounts.length ? (
+        <Labeled label="Card purchases paid from">
+          <ChoiceChips
+            label="Card purchases paid from"
+            clearable={false}
+            options={[NO_CARD, ...accounts.map((a) => a.name)]}
+            value={accounts.find((a) => a.id === finance.cardFrom)?.name ?? NO_CARD}
+            onChange={(name) => {
+              const f = useSettings.getState().finance;
+              const account = accounts.find((a) => a.name === name);
+              const { cardFrom: _old, ...others } = f;
+              useSettings
+                .getState()
+                .update({ finance: account ? { ...f, cardFrom: account.id } : others });
+            }}
+          />
+          <AppText variant="caption" tone="muted">
+            The purchases on your imported statements and the ones you add (refunds taken off) come
+            off this account&apos;s balance, as paying the card does. Bills can be paid from an
+            account too: Settings → Finance and bills.
+          </AppText>
+        </Labeled>
+      ) : null}
       <AppText variant="caption" tone="muted">
-        Estimates: deposits are spread evenly over the days, not on your real paydays, and interest
-        isn&apos;t counted. Kept on this device and in backups.
+        Estimates: deposits and bills are spread evenly over the days, not on your real paydays and
+        due dates, and interest isn&apos;t counted. Kept on this device and in backups.
       </AppText>
       <Button variant="primary" label="Done" onPress={close} />
     </Screen>
   );
+}
+
+/** "About $X now: $Y on Jan 6, 2030 + about $A from pay − about $B of bills − about $C on the card since." */
+function balanceNote(
+  a: SavingsAccount,
+  added: number,
+  billsPaid: number,
+  cardPaid: number,
+  balance: number,
+): string {
+  const on = `${formatMoney(a.balance)} on ${withYear(a.asOf)}`;
+  const parts = [
+    added > 0.004 ? ` + about ${formatMoney(added)} from pay` : '',
+    billsPaid > 0.004 ? ` − about ${formatMoney(billsPaid)} of bills` : '',
+    Math.abs(cardPaid) > 0.004
+      ? cardPaid > 0
+        ? ` − ${formatMoney(cardPaid)} on the card`
+        : ` + ${formatMoney(-cardPaid)} of card refunds`
+      : '',
+  ].join('');
+  return parts ? `About ${formatMoney(balance)} now: ${on}${parts} since.` : `${on}.`;
 }
 
 const styles = StyleSheet.create({

@@ -330,8 +330,8 @@ your hours and the rates you enter: not a pay stub and not tax advice.
   - **Company 401(k) match** (optional): % of pay, $ per paycheck or $ per
     month. Leave it at 0 if there's none.
   - **Bills** (rent, car, phone, ...): weekly, monthly or yearly. With a
-    savings account set up, each bill has **Paid from**: pick the account
-    you pay it from (or **Not from savings**) and that account's balance
+    money account set up, each bill has **Paid from**: pick the account
+    you pay it from (or **Not from an account**) and that account's balance
     goes down by the bill, as your real account does. It still comes off
     what's left over each month.
 - **Spouse or partner:** their take-home pay per paycheck, how often
@@ -341,12 +341,20 @@ your hours and the rates you enter: not a pay stub and not tax advice.
 - **Driving:** MPG and gas price; a reimbursement rate if your employer
   pays mileage; your **daily commute** (miles to work and back); and the
   miles between places you drive between for work (**routes**).
-- **Savings and spending** (Settings, or the Money tab's **Edit** and **Add
-  or import** buttons):
-  - **Savings accounts:** each account's balance and the day you checked
-    it, and what goes in from each paycheck: **$ per paycheck** or **% of
-    take-home** (like a direct deposit split). Changing a balance sets its
-    day to today.
+- **Accounts and spending** (Settings, or the Money tab's **Edit** and
+  **Add or import** buttons):
+  - **Money accounts:** checking, bills, savings or investment. Each
+    account's balance and the day you checked it, and what goes in from
+    each paycheck: **$ per paycheck**, **% of take-home** or **The rest**
+    (like a direct deposit split: say $100 to checking and the rest to a
+    bills account). Changing a balance sets its day to today. Moving pay
+    into an account isn't spending, so it doesn't come off what's left
+    over, unless you switch on **Savings or investment** for that account.
+  - **Card purchases paid from:** pick the account you pay your card from,
+    and your card purchases (refunds taken off) come off its balance.
+    Bills can be paid from an account too (**Paid from** on each bill).
+    Each balance is estimated from the one you entered: plus what your pay
+    put in, minus the bills and card paid from it since.
   - **Spending:** purchases outside your bills. **Import a statement
     (CSV)**: on your card or bank's website, download your transactions as
     CSV ("Spreadsheet", "Excel" or "CSV"), save it to Files or Drive, then
@@ -369,8 +377,13 @@ lists every amount, line by line:
 - **Gross pay** (hours paid × your rate), then **Taxes** and **Paycheck
   deductions**, each itemised, to **Take-home pay** (with about how much a
   paycheck and per hour paid).
-- Then what comes out of take-home: **Into savings** (each account),
-  **Bills** (each one, your partner's marked with their name), **Gas**
+- With a pay summary entered, days of its year before the first day you
+  logged hours are paid from it (its gross pay spread evenly from 1
+  January), so a whole year of card statements counts against your pay.
+- Then what comes out of take-home: **Into savings and investments**
+  (accounts switched to Savings or investment),
+  **Bills** (each one, your partner's marked with their name, and the
+  account it's paid from), **Gas**
   and **Other spending** (by category).
 - **Gas** is what your card statements show for gas when you've imported
   any, otherwise an estimate from your miles. **Gas for work driving**
@@ -391,7 +404,9 @@ lists every amount, line by line:
 - Anything not set up says so, with a link to set it up, so nothing is
   counted out of sight. **Company 401(k) match** (with what goes into your
   401(k) in all) and **Mileage reimbursement** are shown under "Not counted
-  above": neither is part of your paycheck.
+  above": neither is part of your paycheck. So is what goes into each
+  account that isn't savings (**Into Checking**, ...): that's where your
+  take-home goes, and the bills and spending above are paid from it.
 - **Year** view, with a pay summary entered for that year: **Your pay
   summary** shows the real totals from work (gross, taxes, deductions,
   take-home, and what went into your 401(k)), next to the estimate from

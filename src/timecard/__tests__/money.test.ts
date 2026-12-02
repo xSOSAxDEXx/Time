@@ -14,6 +14,7 @@ import {
   expectedSpending,
   financeFromSummary,
   ratesFromSummary,
+  summaryGrossBetween,
   summaryTotals,
   findRoute,
   formatMiles,
@@ -255,8 +256,17 @@ describe('savings and spending', () => {
         asOf: '2030-01-06',
         amount: 50,
         unit: 'paycheck',
+        saved: true,
       },
-      { id: 'v', name: 'Vacation', balance: 0, asOf: '2030-01-06', amount: 10, unit: 'percent' },
+      {
+        id: 'v',
+        name: 'Vacation',
+        balance: 0,
+        asOf: '2030-01-06',
+        amount: 10,
+        unit: 'percent',
+        saved: true,
+      },
     ],
   };
 
@@ -328,6 +338,97 @@ describe('savings and spending', () => {
     // 10% of $200 take-home.
     expect(v.added).toBeCloseTo(20);
     expect(accountsNow(saving.savings, entries, '2030-01-06', rule, saving)[0].added).toBe(0);
+  });
+
+  it('splits take-home between accounts, and only takes savings ones off left over', () => {
+    const split: Finance = {
+      ...saving,
+      bills: [],
+      savings: [
+        {
+          id: 'c',
+          name: 'Checking',
+          balance: 0,
+          asOf: '2030-01-06',
+          amount: 100,
+          unit: 'paycheck',
+        },
+        { id: 'b', name: 'Bills', balance: 0, asOf: '2030-01-06', amount: 0, unit: 'rest' },
+        {
+          id: 's',
+          name: 'Savings',
+          balance: 0,
+          asOf: '2030-01-06',
+          amount: 10,
+          unit: 'percent',
+          saved: true,
+        },
+      ],
+    };
+    const m = moneyFrom(3000, split);
+    // No taxes: take-home $3,000. Checking $100 × 26 ÷ 12, savings 10%, the rest to bills.
+    const checking = (100 * 26) / 12;
+    expect(m.items['save:c']).toBeCloseTo(checking);
+    expect(m.items['save:s']).toBeCloseTo(300);
+    expect(m.items['save:b']).toBeCloseTo(3000 - checking - 300);
+    expect(m.saved).toBeCloseTo(300);
+    expect(m.leftOver).toBeCloseTo(2700);
+  });
+
+  it('takes the card purchases off the account the card is paid from', () => {
+    const rule: PayRule = { hourlyRate: 25, overtime: { kind: 'none' }, timeOffPay: {} };
+    const paying: Finance = { ...saving, cardFrom: 'v' };
+    const card = (date: string, amount: number): Purchase => ({
+      id: date,
+      date,
+      amount,
+      description: 'Store',
+      category: 'Shopping',
+      source: 'statement',
+    });
+    const [e, v] = accountsNow(paying.savings, {}, '2030-01-12', rule, paying, [
+      card('2030-01-06', 99), // the balance day: already in it
+      card('2030-01-08', 40),
+      card('2030-01-09', -15),
+    ]);
+    expect(e.cardPaid).toBe(0);
+    expect(v.cardPaid).toBeCloseTo(25);
+    expect(v.balance).toBeCloseTo(v.added - 25);
+  });
+
+  it('pays the days before the first logged one from the pay summary', () => {
+    const rule: PayRule = { hourlyRate: 20, overtime: { kind: 'none' }, timeOffPay: {} };
+    // $3,650 through Feb 4, 2030: 35 days, $104.29 a day.
+    const summary = {
+      asOf: '2030-02-04',
+      gross: 3650,
+      hours: 0,
+      regularPay: 0,
+      rate: 0,
+      federal: 0,
+      state: 0,
+      local: 0,
+      socialSecurity: 0,
+      medicare: 0,
+      retirement: 0,
+      otherPretax: 0,
+      afterTax: 0,
+      match: 0,
+    };
+    const withSummary: Finance = { ...saving, bills: [], savings: [], paySummary: summary };
+    const entries = of(day('2030-02-04', { start: '08:00', end: '16:00' }));
+    const months = yearMoney(entries, 2030, '2030-02-10', rule, withSummary, driving);
+    const perDay = 3650 / 35;
+    expect(months[0].money!.gross).toBeCloseTo(perDay * 31);
+    expect(months[0].money!.summaryGross).toBeCloseTo(perDay * 31);
+    expect(months[0].share).toBe(1);
+    // Feb 1–3 from the summary; Feb 4 is logged ($160), so it isn't counted twice.
+    expect(months[1].money!.gross).toBeCloseTo(perDay * 3 + 160);
+    expect(summaryGrossBetween(summary, '2029-12-01', '2030-01-10', undefined)).toBeCloseTo(
+      perDay * 10,
+    );
+    // Without a summary, January isn't counted.
+    expect(yearMoney(entries, 2030, '2030-02-10', rule, saving, driving)[0].money).toBeNull();
   });
 
   it('takes the bills paid from an account off its balance', () => {

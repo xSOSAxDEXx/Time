@@ -159,8 +159,11 @@ flowchart LR
 ```
 
 `accountsNow` takes each account's balance, adds its `save:` deposits
-since the balance day and takes off the bills paid from it (`Bill.from`),
-both spread evenly.
+since the balance day and takes off the bills paid from it (`Bill.from`,
+spread evenly) and, for `finance.cardFrom`, the card purchases since.
+`deposits` splits take-home between accounts ($ and % first, then the
+rest); only `saved` accounts count toward `Money.saved`. Days before the
+first logged one are paid from the pay summary (`summaryGrossBetween`).
 
 `moneyFrom` also takes savings (dollars per paycheck, or % of take-home)
 and keeps every line in `items` (`ded:`, `bill:`, `pbill:`, `save:`,

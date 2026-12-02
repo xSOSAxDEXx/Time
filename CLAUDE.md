@@ -380,15 +380,25 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   went" statement (`MoneyStatement`) listing every tax, deduction, savings
   account, bill, gas and spending category; anything not set up says so.
   Mileage reimbursement is shown as not counted.
-- **Savings accounts** (owner request, 2 Dec 2026): balance, the day it was
-  checked, and $ per paycheck or % of take-home going in (`finance.savings`).
-  Comes off take-home; each balance is estimated forward from pay logged
-  since (spread evenly, no interest).
-- **Bills paid from savings** (owner request, 2 Dec 2026): each bill can be
-  **Paid from** a savings account (`Bill.from`), so that account's balance
-  goes down by the bill since the balance day (spread evenly), like the
-  real account. Left over doesn't change: the bill still comes out of pay.
-  Removing the account pays its bills from pay again.
+- **Money accounts** (owner request, 2 Dec 2026; were savings accounts,
+  still stored as `finance.savings`): checking, bills, savings or
+  investment. Balance, the day it was checked, and what each paycheck puts
+  in: $ per paycheck, % of take-home, or **the rest** (split evenly if
+  several take it). Putting take-home in an account isn't spending, so it
+  doesn't come off left over, unless the account is switched to **Savings
+  or investment** (`saved`, off unless the person sets it).
+- **Paying from an account** (owner request, 2 Dec 2026): each bill can be
+  **Paid from** an account (`Bill.from`), and card purchases can be paid
+  from one (`finance.cardFrom`; each purchase, refunds taken off, owner's
+  choice over the statement's payment rows). The account's estimated
+  balance = balance + deposits − bills (spread evenly) − card purchases
+  since the balance day. Left over doesn't change: bills and spending come
+  off it once. Removing an account pays its bills and card from pay again.
+- **Months before the first logged day** (owner's choice, 2 Dec 2026): with
+  a pay summary for that year, its gross pay is spread evenly from 1
+  January to the day it runs to and pays the days before the first logged
+  one (`summaryGrossBetween`), so the whole year's spending is counted
+  against pay. Without one, those months aren't counted.
 - **Spending** (owner's choice: card statement import and by hand; no card
   linking, which would need a bank-link service, an account and a server):
   a CSV statement from the card's website (`timecard/spending.ts`), or

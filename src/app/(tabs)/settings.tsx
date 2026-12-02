@@ -318,14 +318,13 @@ export default function SettingsScreen() {
 
         <FinanceSection />
 
-        <Section title="Savings and spending">
+        <Section title="Accounts and spending">
           <AppText variant="caption" tone="muted">
-            Savings accounts and what each paycheck puts in them, and purchases outside your bills
-            (typed in or from a card statement). Both come off what&apos;s left over on the Money
-            tab.
+            Your money accounts (checking, bills, savings) and how each paycheck is split between
+            them, and purchases outside your bills (typed in or from a card statement).
           </AppText>
           <View style={styles.pair}>
-            <Button label="Savings accounts" onPress={() => router.push('/savings')} />
+            <Button label="Money accounts" onPress={() => router.push('/savings')} />
             <Button label="Spending" onPress={() => router.push('/spending')} />
           </View>
         </Section>

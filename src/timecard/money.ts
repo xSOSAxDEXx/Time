@@ -4,14 +4,19 @@
  * not a pay stub and not tax advice.
  *
  * For each month:
- * - Gross = the pay estimate for the days in it (pay.ts).
+ * - Gross = the pay estimate for the days in it (pay.ts). Days of the pay
+ *   summary's year before the first logged day get its gross pay instead,
+ *   spread evenly from 1 January to the day it runs to.
  * - Taxes are a % of pay, or a fixed amount per paycheck or month (spread
  *   like the deductions below).
  * - Before-tax deductions lower the pay income tax is worked out on; health
  *   ones (not retirement) also lower the pay Social Security + Medicare is on.
  * - Take-home = gross − taxes − every deduction.
- * - Saved = what each paycheck puts in savings accounts: dollars per
- *   paycheck, or a % of take-home (owner request, 2 Dec 2026).
+ * - Money accounts (owner request, 2 Dec 2026): each paycheck's take-home
+ *   is split between accounts (dollars, a % of take-home, or the rest).
+ *   That's only where the money goes, so it isn't taken off left over,
+ *   except for accounts marked as savings or investment: Saved = what goes
+ *   into those.
  * - Spending = purchases typed in or read from a card statement, for the
  *   same days (spending.ts); refunds come off.
  * - Gas (owner request, 2 Dec 2026): what the card statements show for Gas
@@ -25,7 +30,7 @@
  *   "left over" isn't a surprise when the next statement comes. Importing
  *   it replaces the expected amount with what was really spent.
  * - Company 401(k) match: shown apart, never part of take-home.
- * - Left over = take-home − saved − bills − gas − spending (other than gas). With a partner
+ * - Left over = take-home − saved (savings and investment accounts only) − bills − gas − spending (other than gas). With a partner
  *   included, their take-home is added and their bills taken off too.
  * - Amounts per paycheck, week or year are spread evenly over the months.
  *   A month only partly covered (before the first logged day, or after
@@ -157,8 +162,10 @@ export type Money = {
   /** Every paycheck deduction, before and after tax. */
   deductions: number;
   takeHome: number;
-  /** Put into savings accounts. */
+  /** Put into accounts marked as savings or investment (taken off left over). */
   saved: number;
+  /** The part of `gross` from the pay summary, for days before the first logged one. */
+  summaryGross: number;
   bills: number;
   /** Gas taken off: the card's gas when there is any, else the estimate from miles. */
   gas: number;
@@ -205,6 +212,7 @@ export const NO_MONEY: Money = {
   deductions: 0,
   takeHome: 0,
   saved: 0,
+  summaryGross: 0,
   bills: 0,
   gas: 0,
   cardGas: 0,
@@ -234,17 +242,69 @@ export function addMoney(a: Money, b: Money): Money {
   return out;
 }
 
-/** What one savings account gets from pay with this take-home, for `share` of a month. */
+/**
+ * What one account gets from pay with this take-home, for `share` of a
+ * month. An account taking the rest gets nothing here: see `deposits`.
+ */
 export function savingsDeposit(
   account: SavingsAccount,
   takeHome: number,
   schedule: PaySchedule,
   share = 1,
 ): number {
+  if (account.unit === 'rest') return 0;
   return account.unit === 'percent'
     ? (Math.max(0, takeHome) * account.amount) / 100
     : perMonth(account.amount, 'paycheck', schedule) * share;
 }
+
+/**
+ * What goes into each account from this take-home: the dollar and %
+ * amounts first, then what's left of it split evenly between the accounts
+ * taking the rest.
+ */
+export function deposits(
+  accounts: SavingsAccount[],
+  takeHome: number,
+  schedule: PaySchedule,
+  share = 1,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  let set = 0;
+  for (const a of accounts) {
+    out[a.id] = savingsDeposit(a, takeHome, schedule, share);
+    set += out[a.id];
+  }
+  const rest = accounts.filter((a) => a.unit === 'rest');
+  const each = rest.length ? Math.max(0, takeHome - set) / rest.length : 0;
+  for (const a of rest) out[a.id] = each;
+  return out;
+}
+
+/**
+ * The pay summary's gross pay for the days from `from` to `to` that are in
+ * its year, up to the day it runs to, and before `firstLogged` (days with
+ * hours logged are paid from those): spread evenly from 1 January.
+ */
+export function summaryGrossBetween(
+  summary: PaySummary | null | undefined,
+  from: DateKey,
+  to: DateKey,
+  firstLogged: DateKey | undefined,
+): number {
+  if (!summary || summary.gross <= 0) return 0;
+  const yearStart = `${summary.asOf.slice(0, 4)}-01-01`;
+  const start = from > yearStart ? from : yearStart;
+  let end = to < summary.asOf ? to : summary.asOf;
+  if (firstLogged && addDays(firstLogged, -1) < end) end = addDays(firstLogged, -1);
+  if (start > end) return 0;
+  const perDay = summary.gross / (dayCount(yearStart, summary.asOf) || 1);
+  return perDay * dayCount(start, end);
+}
+
+/** Days from `from` to `to`, both counted. */
+const dayCount = (from: DateKey, to: DateKey) =>
+  Math.round((fromKey(to).getTime() - fromKey(from).getTime()) / 86_400_000) + 1;
 
 /** Take-home per paycheck, on average. Null when nothing was counted. */
 export function perPaycheck(m: Money, schedule: PaySchedule): number | null {
@@ -302,11 +362,12 @@ export function moneyFrom(
   const fica = tax('fica', finance.ficaPct, Math.max(0, gross - beforeFica));
   const taxes = federal + state + local + fica;
   const takeHome = gross - taxes - deductions;
+  // Only deposits into savings or investment accounts count as money gone.
   let saved = 0;
+  const into = deposits(finance.savings ?? [], takeHome, finance.paySchedule, share);
   for (const a of finance.savings ?? []) {
-    const n = savingsDeposit(a, takeHome, finance.paySchedule, share);
-    items[`save:${a.id}`] = n;
-    saved += n;
+    items[`save:${a.id}`] = into[a.id];
+    if (a.saved) saved += into[a.id];
   }
   let bills = 0;
   for (const b of finance.bills) {
@@ -358,6 +419,7 @@ export function moneyFrom(
     deductions,
     takeHome,
     saved,
+    summaryGross: 0,
     bills,
     gas: gasOff,
     cardGas,
@@ -418,14 +480,19 @@ export function yearMoney(
   purchases: Purchase[] = [],
 ): MonthMoney[] {
   const expect = expectedSpending(purchases);
+  // A pay summary for this year covers it from 1 January, up to the day it
+  // runs to when nothing's logged.
+  const summary = finance.paySummary?.asOf.startsWith(`${year}-`) ? finance.paySummary : null;
+  const yearStart = `${year}-01-01`;
+  const start = summary && (!firstLogged || firstLogged > yearStart) ? yearStart : firstLogged;
+  const end = firstLogged || !summary ? today : summary.asOf < today ? summary.asOf : today;
   return Array.from({ length: 12 }, (_, m) => {
     const first = toKey(new Date(year, m, 1));
     const last = toKey(new Date(year, m, daysIn(year, m)));
     const month = first.slice(0, 7);
-    const from = firstLogged && firstLogged > first ? firstLogged : first;
-    const to = today < last ? today : last;
-    if (!firstLogged || from > to)
-      return { month, first, last, money: null, driving: null, share: 0 };
+    const from = start && start > first ? start : first;
+    const to = end < last ? end : last;
+    if (!start || from > to) return { month, first, last, money: null, driving: null, share: 0 };
     const counted = Math.round(
       (fromKey(addDays(to, 1)).getTime() - fromKey(from).getTime()) / 86_400_000,
     );
@@ -441,6 +508,7 @@ export function yearMoney(
       partner,
       purchases,
       expect,
+      summaryGrossBetween(summary, from, to, firstLogged),
     );
     return { month, first, last, money, driving: drive, share };
   });
@@ -458,11 +526,13 @@ export function periodMoney(
   partner?: Partner,
   purchases: Purchase[] = [],
   expect: ExpectedSpending | null = null,
+  /** Gross pay from the pay summary, for days before the first logged one. */
+  fromSummary = 0,
 ): { money: Money; driving: DrivingTotals } {
   const pay = rangePay(entries, from, to, rule);
   const drive = drivingTotals(entries, from, to, driving);
   const money = moneyFrom(
-    pay.total,
+    pay.total + fromSummary,
     finance,
     share,
     drive.gas ?? 0,
@@ -474,6 +544,7 @@ export function periodMoney(
   money.commuteGas = driveCosts(drive.commuteMiles, driving).gas ?? 0;
   money.tripGas = driveCosts(drive.miles, driving).gas ?? 0;
   money.unpaidHours = pay.unpaidHours;
+  money.summaryGross = fromSummary;
   return { money, driving: drive };
 }
 
@@ -640,8 +711,12 @@ export type AccountNow = {
   /** Estimated deposits since the balance was entered. */
   added: number;
   /** Bills paid from it since then (each bill's monthly cost, spread evenly). */
+  billsPaid: number;
+  /** Card purchases since then (refunds taken off), when the card is paid from it. */
+  cardPaid: number;
+  /** Bills and card together. */
   paid: number;
-  /** The entered balance plus those deposits, less those bills. */
+  /** The entered balance plus those deposits, less what was paid from it. */
   balance: number;
 };
 
@@ -649,8 +724,10 @@ export type AccountNow = {
  * Each savings account's estimated balance today: the balance entered on
  * its day, plus what the pay logged since then would have put in (spread
  * evenly, not on the actual paydays), less the bills paid from it since
- * (spread evenly too). `entries` should cover from the earliest balance
- * day, with counted holidays.
+ * (spread evenly too) and, for the account the card is paid from, the card
+ * purchases since. `entries` should cover from the earliest balance day,
+ * with counted holidays; days before `firstLogged` are paid from the pay
+ * summary.
  */
 export function accountsNow(
   accounts: SavingsAccount[],
@@ -658,18 +735,26 @@ export function accountsNow(
   today: DateKey,
   rule: PayRule,
   finance: Finance,
+  purchases: Purchase[] = [],
+  firstLogged: DateKey | undefined = firstLoggedDay(entries),
 ): AccountNow[] {
   return accounts.map((account) => {
     const from = addDays(account.asOf, 1);
-    if (from > today) return { account, added: 0, paid: 0, balance: account.balance };
-    const days = Math.round((fromKey(today).getTime() - fromKey(from).getTime()) / 86_400_000) + 1;
-    const share = (days * 12) / 365.25;
-    const m = moneyFrom(rangePay(entries, from, today, rule).total, finance, share);
+    if (from > today)
+      return { account, added: 0, billsPaid: 0, cardPaid: 0, paid: 0, balance: account.balance };
+    const share = (dayCount(from, today) * 12) / 365.25;
+    const gross =
+      rangePay(entries, from, today, rule).total +
+      summaryGrossBetween(finance.paySummary, from, today, firstLogged);
+    const m = moneyFrom(gross, finance, share);
     const added = m.items[`save:${account.id}`] ?? 0;
-    const paid = finance.bills
+    const billsPaid = finance.bills
       .filter((b) => b.from === account.id)
       .reduce((sum, b) => sum + perMonth(b.amount, b.per, 'monthly') * share, 0);
-    return { account, added, paid, balance: account.balance + added - paid };
+    const cardPaid =
+      finance.cardFrom === account.id ? spendingBetween(purchases, from, today).total : 0;
+    const paid = billsPaid + cardPaid;
+    return { account, added, billsPaid, cardPaid, paid, balance: account.balance + added - paid };
   });
 }
 

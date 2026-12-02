@@ -97,7 +97,7 @@ describe('Money tab', () => {
     expect(screen.getByLabelText('Work driving: $2.56')).toBeOnTheScreen();
     // What isn't set up says so.
     expect(screen.getByText('None set up (401(k), health insurance…).')).toBeOnTheScreen();
-    expect(screen.getByText('No savings accounts.')).toBeOnTheScreen();
+    expect(screen.getByText('No savings or investment accounts.')).toBeOnTheScreen();
     expect(screen.getByText('No purchases logged.')).toBeOnTheScreen();
     expect(screen.getByLabelText('Left over: $363.19')).toBeOnTheScreen();
     // Reimbursement is shown apart, not counted.
@@ -159,7 +159,7 @@ describe('Money tab', () => {
     expect(screen.getByLabelText('Left over: $356.02')).toBeOnTheScreen();
   });
 
-  it('takes savings off take-home and keeps an estimated balance', async () => {
+  it('takes savings accounts off take-home and keeps an estimated balance', async () => {
     const f = useSettings.getState().finance;
     useSettings.getState().update({
       finance: {
@@ -172,6 +172,7 @@ describe('Money tab', () => {
             asOf: '2030-01-06',
             amount: 50,
             unit: 'paycheck',
+            saved: true,
           },
         ],
       },
@@ -184,7 +185,7 @@ describe('Money tab', () => {
     expect(screen.getByLabelText('Emergency fund: about $1,017.80')).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Edit' })));
-    expect(await screen.findByRole('header', { name: 'Savings accounts' })).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: 'Money accounts' })).toBeOnTheScreen();
     const balance = screen.getByLabelText('Emergency fund balance, in dollars');
     await act(async () => fireEvent.changeText(balance, '1200'));
     await act(async () => fireEvent(balance, 'blur'));
@@ -193,17 +194,32 @@ describe('Money tab', () => {
       balance: 1200,
       asOf: '2030-01-11',
     });
-    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Add Vacation' })));
-    const pct = screen.getAllByRole('radio', { name: '% of take-home' })[1];
-    await act(async () => fireEvent.press(pct));
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Add Bills account' })),
+    );
+    const rest = screen.getAllByRole('radio', { name: 'The rest' })[1];
+    await act(async () => fireEvent.press(rest));
     expect(useSettings.getState().finance.savings[1]).toMatchObject({
-      name: 'Vacation',
-      unit: 'percent',
+      name: 'Bills account',
+      unit: 'rest',
       amount: 0,
     });
+    expect(useSettings.getState().finance.savings[1].saved).toBeUndefined();
+    expect(screen.getByText(/Gets whatever's left of each paycheck/)).toBeOnTheScreen();
+    // The card is paid from it.
+    await act(async () =>
+      fireEvent.press(
+        within(screen.getByLabelText('Card purchases paid from')).getByRole('radio', {
+          name: 'Bills account',
+        }),
+      ),
+    );
+    expect(useSettings.getState().finance.cardFrom).toBe(
+      useSettings.getState().finance.savings[1].id,
+    );
   });
 
-  it('takes a bill paid from savings off that account, not off left over twice', async () => {
+  it('takes a bill paid from an account off that account, not off left over twice', async () => {
     const f = useSettings.getState().finance;
     useSettings.getState().update({
       finance: {
@@ -229,7 +245,11 @@ describe('Money tab', () => {
     await act(async () => router.push('/money'));
     // $1,000 + about $17.80 from pay − about $164.27 of rent for Jan 7–11.
     expect(await screen.findByLabelText('Emergency fund: about $853.52')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Left over: $345.72')).toBeOnTheScreen();
+    // Not a savings account: what goes in is still to be spent, so left over keeps it.
+    expect(screen.getByLabelText('Left over: $363.19')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Into Emergency fund: $17.47, $50.00 a paycheck'),
+    ).toBeOnTheScreen();
     expect(screen.getByLabelText('Rent: $161.29, paid from Emergency fund')).toBeOnTheScreen();
 
     // Removing the account pays the bill from pay again.

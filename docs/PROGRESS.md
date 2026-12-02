@@ -118,6 +118,22 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
 
+## Money accounts and the whole year (2 Dec 2026, owner request)
+
+- Savings accounts are now **Money accounts** (still `finance.savings`):
+  each paycheck is split between them ($, % or **the rest**, `deposits`
+  in `money.ts`). Only accounts switched to **Savings or investment**
+  (`saved`) come off left over, so a paycheck sent to a bills account and
+  the bills paid from it no longer count twice.
+- **Card purchases paid from** an account (`finance.cardFrom`): purchases
+  since the balance day come off its balance (`cardPaid`); bills paid from
+  it are `billsPaid`.
+- The owner's card statements start Dec 2025 but the Money tab started at
+  their first logged day (September). Owner chose: the pay summary's gross,
+  spread evenly from 1 January to its date, pays the days before the first
+  logged day (`summaryGrossBetween`, `Money.summaryGross`), in `yearMoney`
+  and `accountsNow`.
+
 ## Bills paid from savings (2 Dec 2026, owner request)
 
 - The owner pays bills from a savings account. Each bill (Settings →
