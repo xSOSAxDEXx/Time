@@ -3,18 +3,26 @@ import { renderRouter } from 'expo-router/testing-library';
 
 import { useEntries } from '@/store/entries';
 import { DEFAULT_FINANCE, useSettings } from '@/store/settings';
+import { useSpending } from '@/store/spending';
 import { emptyEntry, type Entry } from '@/timecard/types';
 
 import MoneyScreen from '../(tabs)/money';
 import SettingsScreen from '../(tabs)/settings';
 import TabsLayout from '../(tabs)/_layout';
 import DayScreen from '../day/[date]';
+import SavingsScreen from '../savings';
+import SpendingScreen from '../spending';
 
 const routes = {
   '(tabs)/_layout': TabsLayout,
   '(tabs)/money': MoneyScreen,
   '(tabs)/settings': SettingsScreen,
   'day/[date]': DayScreen,
+  savings: SavingsScreen,
+  spending: SpendingScreen,
+};
+const files = jest.requireMock('expo-file-system') as {
+  __setNextPick: (text: string | null) => void;
 };
 
 // Made-up days, rates, places and bills. "Today" is Friday 11 Jan 2030.
@@ -52,33 +60,59 @@ beforeEach(() => {
   });
 });
 afterEach(() => jest.useRealTimers());
+beforeEach(() => useSpending.setState({ purchases: [] }));
 
 describe('Money tab', () => {
-  it('shows gross, take-home and what is left after bills and gas', async () => {
+  it('lists where the pay went, line by line, for the month', async () => {
     await renderRouter(routes, { initialUrl: '/money' });
-    // Taxes: 10% federal ($64) + 7.65% Social Security and Medicare ($48.96).
-    expect(screen.getAllByLabelText('Gross pay: $640')).toHaveLength(2);
-    expect(screen.getAllByLabelText('Take-home: $527: Taxes $113')).toHaveLength(2);
-    // Rent for Jan 7–11 (5 of 31 days) is $161.29; gas for 20 mi is $2.56.
-    expect(screen.getAllByLabelText('Left over: $363: Bills $161 · gas $3')).toHaveLength(2);
-    expect(screen.getByLabelText('Miles this month: 20 mi: 1 drive')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText('Reimbursement this year: $14: If your employer pays mileage'),
+      screen.getByText(
+        'January 2030 so far · 5 of 31 days counted, so bills and fixed amounts are that share',
+      ),
     ).toBeOnTheScreen();
     expect(
-      screen.getByLabelText('January: gross $640, take-home $527, left over $363, 20 mi'),
+      screen.getByLabelText('Gross pay: $640.00, 32 hours paid at $20.00 an hour'),
+    ).toBeOnTheScreen();
+    // Taxes: 10% federal ($64) + 7.65% Social Security and Medicare ($48.96).
+    expect(screen.getByLabelText('Taxes: minus $112.96')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Federal income tax: $64.00')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Social Security + Medicare: $48.96')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText(
+        /^Take-home pay: \$527\.04, About \$1,508\.\d\d a paycheck \(every 2 weeks\) · \$16\.47 for each hour paid$/,
+      ),
+    ).toBeOnTheScreen();
+    // Rent for Jan 7–11 (5 of 31 days) is $161.29; gas for 20 mi is $2.56.
+    expect(screen.getByLabelText('Rent: $161.29')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Estimated: $2.56, 20 mi: 1 drive')).toBeOnTheScreen();
+    // What isn't set up says so.
+    expect(screen.getByText('None set up (401(k), health insurance…).')).toBeOnTheScreen();
+    expect(screen.getByText('No savings accounts.')).toBeOnTheScreen();
+    expect(screen.getByText('No purchases logged.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Left over: $363.19')).toBeOnTheScreen();
+    // Reimbursement is shown apart, not counted.
+    expect(screen.getByLabelText('Mileage reimbursement: $14.00')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('January: take-home $527, saved $0, left over $363'),
     ).toBeOnTheScreen();
     // The month's column has the exact breakdown.
     await act(async () =>
-      fireEvent(screen.getByTestId('chart: Pay by month'), 'layout', {
+      fireEvent(screen.getByTestId('chart: 2030 by month'), 'layout', {
         nativeEvent: { layout: { width: 600, height: 240, x: 0, y: 0 } },
       }),
     );
     expect(
       screen.getByLabelText(
-        'January 2030 (so far). Gross pay $640.00. Taxes $112.96. Deductions $0.00. Take-home $527.04. Bills and gas $163.85. Left over $363.19',
+        'January 2030 (part). Gross pay $640.00. Taxes $112.96. Deductions $0.00. Saved $0.00. Bills and gas $163.85. Spending $0.00. Left over $363.19',
       ),
     ).toBeOnTheScreen();
+
+    // The year view; nothing is counted before the first logged day.
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Year' })));
+    expect(screen.getByText('2030 so far')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Left over: $363.19')).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Previous year' })));
+    expect(screen.getByText(/^Nothing to count in this year/)).toBeOnTheScreen();
   });
 
   it('adds a partner and the daily commute', async () => {
@@ -95,19 +129,14 @@ describe('Money tab', () => {
     });
     await renderRouter(routes, { initialUrl: '/money' });
     // Jan 7–11 is 5 of 31 days: $200 of Sam's take-home, $50 of their bills.
-    expect(screen.getAllByLabelText("Sam's take-home: $200: Their bills $50")).toHaveLength(2);
+    expect(screen.getByLabelText("Sam's take-home: plus $200.00")).toBeOnTheScreen();
+    expect(screen.getByLabelText('Gym (Sam): $50.00')).toBeOnTheScreen();
     // Commute: 4 days clocked in × 14 mi = 56 mi, plus the 20 mi drive; gas $9.73.
     expect(
-      screen.getByLabelText('Miles this month: 76 mi: 1 drive · commute 56 mi (4 days)'),
+      screen.getByLabelText('Estimated: $9.73, 76 mi: 1 drive, commute on 4 days'),
     ).toBeOnTheScreen();
     // 527.04 + 200 − 161.29 − 50 − 9.73.
-    expect(screen.getAllByLabelText('Left over with Sam: $506: Bills $211 · gas $10')).toHaveLength(
-      2,
-    );
-    // The month row reads the combined left over, and miles with the commute.
-    expect(
-      screen.getByLabelText('January: gross $640, take-home $527, left over with sam $506, 76 mi'),
-    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Left over with Sam: $506.02')).toBeOnTheScreen();
 
     // Turned off: just yours again.
     await act(async () =>
@@ -116,7 +145,100 @@ describe('Money tab', () => {
         .update({ partner: { ...useSettings.getState().partner, enabled: false } }),
     );
     expect(screen.queryByLabelText(/Sam's take-home/)).toBeNull();
-    expect(screen.getAllByLabelText('Left over: $356: Bills $161 · gas $10')).toHaveLength(2);
+    expect(screen.getByLabelText('Left over: $356.02')).toBeOnTheScreen();
+  });
+
+  it('takes savings off take-home and keeps an estimated balance', async () => {
+    const f = useSettings.getState().finance;
+    useSettings.getState().update({
+      finance: {
+        ...f,
+        savings: [
+          {
+            id: 'e',
+            name: 'Emergency fund',
+            balance: 1000,
+            asOf: '2030-01-06',
+            amount: 50,
+            unit: 'paycheck',
+          },
+        ],
+      },
+    });
+    await renderRouter(routes, { initialUrl: '/money' });
+    // $50 × 26 paychecks ÷ 12 months × 5 of 31 days.
+    expect(screen.getByLabelText('Emergency fund: $17.47, $50.00 a paycheck')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Left over: $345.72')).toBeOnTheScreen();
+    // Balance: $1,000 plus about $17.80 for Jan 7–11.
+    expect(screen.getByLabelText('Emergency fund: about $1,017.80')).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Edit' })));
+    expect(await screen.findByRole('header', { name: 'Savings accounts' })).toBeOnTheScreen();
+    const balance = screen.getByLabelText('Emergency fund balance, in dollars');
+    await act(async () => fireEvent.changeText(balance, '1200'));
+    await act(async () => fireEvent(balance, 'blur'));
+    // A new balance is as of today.
+    expect(useSettings.getState().finance.savings[0]).toMatchObject({
+      balance: 1200,
+      asOf: '2030-01-11',
+    });
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Add Vacation' })));
+    const pct = screen.getAllByRole('radio', { name: '% of take-home' })[1];
+    await act(async () => fireEvent.press(pct));
+    expect(useSettings.getState().finance.savings[1]).toMatchObject({
+      name: 'Vacation',
+      unit: 'percent',
+      amount: 0,
+    });
+  });
+
+  it('adds purchases by hand and from a card statement', async () => {
+    await renderRouter(routes, { initialUrl: '/money' });
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Add or import' })));
+    expect(await screen.findByRole('header', { name: 'Spending' })).toBeOnTheScreen();
+
+    const amount = screen.getByLabelText('Purchase amount, in dollars');
+    await act(async () => fireEvent.changeText(amount, '45'));
+    await act(async () => fireEvent(amount, 'blur'));
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Groceries' })));
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Add purchase' })));
+    expect(useSpending.getState().purchases).toMatchObject([
+      { date: '2030-01-11', amount: 45, category: 'Groceries', source: 'hand' },
+    ]);
+
+    files.__setNextPick(
+      [
+        'Transaction Date,Post Date,Description,Category,Type,Amount,Memo',
+        '01/09/2030,01/10/2030,PIZZA PLACE,Food & Drink,Sale,-23.10,',
+        '01/10/2030,01/10/2030,SHOE STORE,Shopping,Sale,-60.00,',
+        '01/10/2030,01/10/2030,Payment Thank You,,Payment,300.00,',
+      ].join('\n'),
+    );
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Import a statement (CSV)' })),
+    );
+    expect(
+      await screen.findByText('Added 2 purchases. Left out 1 card payment.'),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Spent $128.10')).toBeOnTheScreen();
+
+    // The same statement again adds nothing.
+    files.__setNextPick(
+      [
+        'Transaction Date,Post Date,Description,Category,Type,Amount,Memo',
+        '01/09/2030,01/10/2030,PIZZA PLACE,Food & Drink,Sale,-23.10,',
+      ].join('\n'),
+    );
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Import a statement (CSV)' })),
+    );
+    expect(await screen.findByText('Nothing new to add. 1 was already here.')).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Done' })));
+    expect(await screen.findByLabelText('Other spending: minus $128.10')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Shopping: $60.00')).toBeOnTheScreen();
+    // 363.19 − 128.10.
+    expect(screen.getByLabelText('Left over: $235.09')).toBeOnTheScreen();
   });
 
   it('asks for an hourly rate first', async () => {

@@ -75,6 +75,24 @@ describe("Punch'd backups", () => {
           },
         ],
         bills: [{ id: 'b1', name: 'Phone', amount: 60, per: 'month' as const }],
+        savings: [
+          {
+            id: 's1',
+            name: 'Emergency fund',
+            balance: 1500,
+            asOf: '2030-01-02',
+            amount: 100,
+            unit: 'paycheck' as const,
+          },
+          {
+            id: 's2',
+            name: 'Vacation',
+            balance: 0,
+            asOf: '2030-01-02',
+            amount: 5,
+            unit: 'percent' as const,
+          },
+        ],
       },
       driving: {
         mpg: 28,
@@ -91,7 +109,25 @@ describe("Punch'd backups", () => {
         bills: [{ id: 'p1', name: 'Gym', amount: 40, per: 'month' as const }],
       },
     };
-    const backup = buildBackup(settings, entries, new Date(2030, 0, 9, 12));
+    const purchases = [
+      {
+        id: 'p1',
+        date: '2030-01-08',
+        amount: 42.5,
+        description: 'Corner grocery',
+        category: 'Groceries',
+        source: 'statement' as const,
+      },
+      {
+        id: 'p2',
+        date: '2030-01-07',
+        amount: -10,
+        description: 'Refund',
+        category: 'Shopping',
+        source: 'hand' as const,
+      },
+    ];
+    const backup = buildBackup(settings, entries, new Date(2030, 0, 9, 12), purchases);
     expect(backup.format).toBe('clocked-backup');
     expect(backup.entries.map((e) => e.date)).toEqual(['2030-01-01', '2030-01-07', '2030-01-08']);
 
@@ -99,7 +135,53 @@ describe("Punch'd backups", () => {
     expect(r.source).toBe('clocked');
     expect(r.entries).toEqual(entries);
     expect(r.settings).toEqual(settings);
+    expect(r.purchases).toEqual(purchases);
     expect([r.skippedDays, r.repairedDays, r.skippedSettings]).toEqual([0, 0, 0]);
+  });
+
+  it('skips unreadable purchases and savings accounts, and older files have no purchases', () => {
+    const backup = buildBackup(DEFAULT_SETTINGS, {}, new Date(2030, 0, 9));
+    const r = parsed(
+      JSON.stringify({
+        ...backup,
+        settings: {
+          ...backup.settings,
+          finance: {
+            ...backup.settings.finance,
+            savings: [
+              { id: 'a', name: 'Ok', balance: 10, asOf: '2030-01-01', amount: 5, unit: 'percent' },
+              {
+                id: 'b',
+                name: 'Bad %',
+                balance: 10,
+                asOf: '2030-01-01',
+                amount: 500,
+                unit: 'percent',
+              },
+              { id: 'c', name: 'No day', balance: 10, amount: 5, unit: 'paycheck' },
+            ],
+          },
+        },
+        spending: [
+          { id: 'x', date: '2030-01-03', amount: 12 },
+          { id: 'y', date: 'soon', amount: 12 },
+          { id: 'z', date: '2030-01-03', amount: 'twelve' },
+        ],
+      }),
+    );
+    expect(r.settings.finance?.savings.map((a) => a.name)).toEqual(['Ok']);
+    expect(r.purchases).toEqual([
+      {
+        id: 'x',
+        date: '2030-01-03',
+        amount: 12,
+        description: 'Purchase',
+        category: 'Other',
+        source: 'hand',
+      },
+    ]);
+    const { spending: _s, ...older } = backup;
+    expect(parsed(JSON.stringify(older)).purchases).toBeUndefined();
   });
 
   it('skips unreadable trips, deductions, bills and routes', () => {

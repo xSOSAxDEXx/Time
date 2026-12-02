@@ -37,14 +37,14 @@ flowchart LR
 
 ## 2. Layers
 
-| Layer             | Where                                                                                           | Rules                                                                                                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Screens           | `src/app/`                                                                                      | Expo Router routes: `(tabs)/index` (Week), `summary`, `charts`, `money`, `settings`; `day/[date]`; `holidays`. Read stores, call logic, lay out components.       |
-| Components        | `src/components/`                                                                               | Shared UI: `DayRow`, `WeekTable`, `ColumnChart`, settings sections (`GeoSection`, `FinanceSection`, ...), editors (`BreaksEditor`, `TripsEditor`, `BillsEditor`). |
-| Pure logic        | `src/timecard/`, `src/geofence/engine.ts`, `outline.ts`, `text.ts`, `src/notifications/plan.ts` | No React, no device APIs, no clock reads unless passed `now`. This is where the rules live and where most tests are.                                              |
-| Stores            | `src/store/`                                                                                    | Zustand stores persisted to AsyncStorage.                                                                                                                         |
-| Platform adapters | `*.ts` / `*.web.ts` pairs                                                                       | Metro picks the `.web.ts` file for the web build. Android-only features have web stubs that say they're unavailable.                                              |
-| Entry             | `index.ts`                                                                                      | Defines the background geofence task, then starts Expo Router (see §5).                                                                                           |
+| Layer             | Where                                                                                           | Rules                                                                                                                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Screens           | `src/app/`                                                                                      | Expo Router routes: `(tabs)/index` (Week), `summary`, `charts`, `money`, `settings`; `day/[date]`; `holidays`, `plans`, `plan/[id]`, `calendar`, `savings`, `spending`. Read stores, call logic, lay out components. |
+| Components        | `src/components/`                                                                               | Shared UI: `DayRow`, `WeekTable`, `ColumnChart`, settings sections (`GeoSection`, `FinanceSection`, ...), editors (`BreaksEditor`, `TripsEditor`, `BillsEditor`).                                                    |
+| Pure logic        | `src/timecard/`, `src/geofence/engine.ts`, `outline.ts`, `text.ts`, `src/notifications/plan.ts` | No React, no device APIs, no clock reads unless passed `now`. This is where the rules live and where most tests are.                                                                                                 |
+| Stores            | `src/store/`                                                                                    | Zustand stores persisted to AsyncStorage.                                                                                                                                                                            |
+| Platform adapters | `*.ts` / `*.web.ts` pairs                                                                       | Metro picks the `.web.ts` file for the web build. Android-only features have web stubs that say they're unavailable.                                                                                                 |
+| Entry             | `index.ts`                                                                                      | Defines the background geofence task, then starts Expo Router (see §5).                                                                                                                                              |
 
 ### Pure logic modules
 
@@ -58,7 +58,8 @@ flowchart LR
 | `timecard/timeOff.ts`   | Time off in fewer taps: the hours a picked type fills in, full and half day.                                                                                                                      |
 | `calendar/convert.ts`   | Phone calendar events ↔ reminders and time off (all-day events in UTC).                                                                                                                           |
 | `timecard/pay.ts`       | Estimated pay: weekly overtime, time off paid per type, optional salary cap at the required hours a day.                                                                                          |
-| `timecard/money.ts`     | Taxes, deductions, bills, partner, drives, commute: month by month for the Money tab.                                                                                                             |
+| `timecard/spending.ts`  | Card statement CSV reader, duplicate-free merge, spending by category.                                                                                                                            |
+| `timecard/money.ts`     | Taxes, deductions, savings, bills, partner, drives, commute, spending: month by month for the Money tab.                                                                                          |
 | `timecard/charts.ts`    | Chart ranges and bars.                                                                                                                                                                            |
 | `timecard/csv.ts`       | CSV export laid out for Excel: a row per day (with clock-in/out places and break times), a total row per week.                                                                                    |
 | `geofence/engine.ts`    | Arrive-and-leave state machine: events in, questions and day changes out.                                                                                                                         |
@@ -150,8 +151,17 @@ flowchart LR
   D --> G[gas]
   G --> M
   Partner[Partner settings] --> M
+  S["spendingBetween (spending.ts)<br/>purchases by category"] --> M
   M --> Y["yearMoney / totalMoney<br/>month rows, year totals"]
+  Y --> St["MoneyStatement<br/>line by line"]
+  E --> A["accountsNow<br/>savings balances today"]
 ```
+
+`moneyFrom` also takes savings (dollars per paycheck, or % of take-home)
+and keeps every line in `items` (`ded:`, `bill:`, `pbill:`, `save:`,
+`spend:`) so the statement can list them. Purchases live in
+`store/spending.ts` (`clocked-spending`), read from statement CSVs by
+`parseStatement` and merged without duplicates by `mergePurchases`.
 
 Fixed amounts are converted to per month and multiplied by the share of
 the month counted (from the first logged day, up to today).

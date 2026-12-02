@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 2 Dec 2026 (reminders, calendar link, easier day editor, Settings groups)._
+_Last updated: 2 Dec 2026 (Money tab redone, savings accounts, spending)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,33 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## Money tab, savings and spending (2 Dec 2026, owner request)
+
+The owner found the Money tab's boxes confusing and couldn't tell what was
+counted. Asked for clearer data, savings accounts with part of each
+paycheck going to them, and whether a credit card could be linked.
+
+- **Card linking:** told the owner it would need a bank-link service (paid
+  account, server, card data leaving the phone). Owner chose **both** a CSV
+  statement import and adding purchases by hand.
+- **Savings split:** owner chose **$ or % per paycheck** (% of take-home).
+- **Money tab:** Month / Year with ‹ ›; "Where your pay went" lists every
+  line from gross to left over; empty parts say "not set up" with a link;
+  reimbursement shown as not counted; take-home per paycheck and per hour;
+  savings balances; spending; chart (now with saved and spending); Months
+  table (take-home, saved, left over), tap a month to open it.
+- New: `timecard/spending.ts`, `store/spending.ts`, `spending/actions.ts`,
+  `app/savings.tsx`, `app/spending.tsx`, `components/MoneyStatement.tsx`;
+  `finance.savings`; backups carry `spending` (older backups keep the
+  device's purchases on restore).
+- Defaults I chose: categories Groceries, Dining, Gas, Shopping,
+  Entertainment, Health, Travel, Home, Other; savings deposits spread
+  evenly over days, no interest. Card gas purchases and the driving gas
+  estimate can both count; the owner may want to turn one off.
+- Statement reading was tested with made-up files in the common layouts
+  (purchases negative, purchases positive, debit/credit columns). Needs a
+  try with the owner's real card file.
 
 ## Reminders, calendar, day editor and Settings (2 Dec 2026, owner request)
 

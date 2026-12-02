@@ -153,6 +153,21 @@ tax) and bills (weekly, monthly or yearly). The **Money** tab shows each
 month's and the year's gross pay, take-home pay and what's left after bills
 and gas, with a chart of every month.
 
+The **Money** tab shows a month or a year as a line-by-line statement:
+gross pay, each tax and deduction, take-home, then savings, bills, gas and
+other spending, down to what's left over. Anything not set up says so.
+
+**Savings accounts** (balance, the day it was checked, and $ per paycheck or
+% of take-home going in) come off take-home, and each balance is estimated
+forward from the pay logged since. **Spending** comes from a card or bank
+statement downloaded as CSV (`src/timecard/spending.ts` finds the date,
+description, category and amount or debit/credit columns by name, works
+out which sign is spending, leaves out card payments and skips purchases
+already loaded) or purchases typed in. Linking a card directly would need
+a bank-link service (an account, a server and card data leaving the
+phone), so Punch'd doesn't. Purchases are kept in their own store
+(`clocked-spending`) and in backups.
+
 Settings → **Spouse or partner**: their take-home pay per paycheck, how
 often they're paid, and their bills. With **Include in Money** on, the
 Money tab adds their take-home and takes off their bills, so "left over" is

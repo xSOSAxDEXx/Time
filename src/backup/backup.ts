@@ -1,6 +1,7 @@
 import type { GeoPlace } from '@/geofence/engine';
 import { useEntries } from '@/store/entries';
 import { pickSettings, useSettings } from '@/store/settings';
+import { useSpending } from '@/store/spending';
 import { loggedDates, timeCard } from '@/timecard/calc';
 import { buildCsv, csvFileName } from '@/timecard/csv';
 import { addDays, formatShortDate, fromKey, mondayOf, toKey } from '@/timecard/dates';
@@ -27,7 +28,12 @@ const CANT_SHARE: Outcome = {
 /** Builds the backup from what's on this device and hands it to the person to save. */
 export async function exportBackup(now = new Date()): Promise<Outcome> {
   const { entries } = useEntries.getState();
-  const backup = buildBackup(pickSettings(useSettings.getState()), entries, now);
+  const backup = buildBackup(
+    pickSettings(useSettings.getState()),
+    entries,
+    now,
+    useSpending.getState().purchases,
+  );
   const days = backup.entries.length;
   const result = await saveFile(
     backupFileName(now),
@@ -106,6 +112,8 @@ export function applyRestore(b: ParsedBackup): Outcome {
   useEntries.getState().replaceAll(b.entries);
   if (b.source === 'clocked') useSettings.getState().replaceAll(b.settings);
   else useSettings.getState().update(b.settings);
+  // Older backups have no purchases; the ones on the device are kept then.
+  if (b.purchases) useSpending.getState().replaceAll(b.purchases);
   const days = Object.keys(b.entries).length;
   const notes = [
     b.skippedDays
@@ -120,7 +128,10 @@ export function applyRestore(b: ParsedBackup): Outcome {
   ].filter(Boolean);
   return {
     ok: true,
-    message: [`Restored ${days} ${days === 1 ? 'day' : 'days'}.`, ...notes].join(' '),
+    message: [
+      `Restored ${days} ${days === 1 ? 'day' : 'days'}${b.purchases?.length ? ` and ${b.purchases.length} ${b.purchases.length === 1 ? 'purchase' : 'purchases'}` : ''}.`,
+      ...notes,
+    ].join(' '),
   };
 }
 

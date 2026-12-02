@@ -320,21 +320,49 @@ your hours and the rates you enter: not a pay stub and not tax advice.
 - **Driving:** MPG and gas price; a reimbursement rate if your employer
   pays mileage; your **daily commute** (miles to work and back); and the
   miles between places you drive between for work (**routes**).
+- **Savings and spending** (Settings, or the Money tab's **Edit** and **Add
+  or import** buttons):
+  - **Savings accounts:** each account's balance and the day you checked
+    it, and what goes in from each paycheck: **$ per paycheck** or **% of
+    take-home** (like a direct deposit split). Changing a balance sets its
+    day to today.
+  - **Spending:** purchases outside your bills. **Import a statement
+    (CSV)**: on your card or bank's website, download your transactions as
+    CSV ("Spreadsheet", "Excel" or "CSV"), save it to Files or Drive, then
+    choose it. Card payments are left out, refunds come off, and loading
+    the same statement twice adds nothing twice. Or **Add a purchase** by
+    hand (amount, what, day, category). Tap a purchase to change its
+    category or remove it. Nothing is linked to your card; nothing leaves
+    the device.
 
 ### What the Money tab shows
 
-For this month and this year: **gross pay → take-home → left over**.
+Pick **Month** or **Year** and step with ‹ ›. **Where your pay went**
+lists every amount, line by line:
 
-- **Take-home** = gross − taxes − deductions.
-- **Left over** = take-home (+ your partner's) − bills (+ theirs) − gas.
-- **Gas** covers your logged drives plus your daily commute on each day you
-  clocked in (not remote days, time off or holidays). Reimbursement covers
-  logged drives only, never the commute, and is shown on its own.
-- Fixed amounts (bills, dollar taxes and deductions) are spread evenly over
-  the year. The current month counts only the days so far.
+- **Gross pay** (hours paid × your rate), then **Taxes** and **Paycheck
+  deductions**, each itemised, to **Take-home pay** (with about how much a
+  paycheck and per hour paid).
+- Then what comes out of take-home: **Into savings** (each account),
+  **Bills** (each one, your partner's marked with their name), **Gas**
+  (estimated from your drives and commute) and **Other spending** (by
+  category).
+- **Left over** = take-home (+ your partner's) − savings − bills (+ theirs)
+  − gas − spending. Red when it's below zero.
+- Anything not set up says so, with a link to set it up, so nothing is
+  counted out of sight. **Mileage reimbursement** is shown under "Not
+  counted above".
+- The bar at the top shows what share each part is.
 
-The chart shows each month's pay split into taxes, deductions, bills and
-gas, and what's left. Tap a month for the exact figures.
+Below that: **Savings** (each account's estimated balance today: the
+balance you entered plus what the pay logged since would have put in),
+**Spending**, a chart of each month of the year, and a **Months** table
+(take-home, saved, left over); tap a month to see it.
+
+Fixed amounts (bills, dollar taxes and deductions, $ per paycheck savings)
+are spread evenly over the year. A month only partly counted (the current
+one, or the month you started in) says how many days count and gets that
+share.
 
 ---
 
@@ -369,6 +397,7 @@ the web.
 | It didn't notice a short break                               | You probably didn't leave the dashed circle. Add the break in the day.                                                                                                                               |
 | A notification answer didn't change anything                 | The question may have been out of date (already answered, or the day changed). Check the day and edit it by hand.                                                                                    |
 | Pay or Money is hidden                                       | Set an hourly rate in Settings → Pay.                                                                                                                                                                |
+| A card statement won't import                                | Download it from the card's website as CSV (not PDF). It needs a date column and an amount (or debit and credit) column.                                                                             |
 | Money's gas is missing                                       | Set both MPG and gas price in Settings → Driving.                                                                                                                                                    |
 | A drive shows "without miles"                                | Add the route's miles in Settings → Driving, or type the miles in the day.                                                                                                                           |
 | The web app shows an old revision                            | Close it and open it again.                                                                                                                                                                          |

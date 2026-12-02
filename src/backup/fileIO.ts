@@ -35,3 +35,12 @@ export async function pickBackupText(): Promise<string | null> {
   if (!picked || picked.canceled) return null;
   return picked.result.text();
 }
+
+/** Lets the person choose a card or bank statement (CSV). Its text, or null if cancelled. */
+export async function pickStatementText(): Promise<string | null> {
+  const picked = await File.pickFileAsync({
+    mimeTypes: ['text/csv', 'text/comma-separated-values', 'text/plain', '*/*'],
+  });
+  if (!picked || picked.canceled) return null;
+  return picked.result.text();
+}

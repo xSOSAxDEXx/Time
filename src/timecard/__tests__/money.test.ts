@@ -8,11 +8,13 @@ import {
 } from '@/store/settings';
 
 import {
+  accountsNow,
   drivingTotals,
   findRoute,
   formatMiles,
   moneyFrom,
   perMonth,
+  perPaycheck,
   totalMoney,
   tripMiles,
   yearMoney,
@@ -230,5 +232,95 @@ describe('a year by month', () => {
     expect(
       yearMoney(entries, 2029, '2030-01-15', rule, finance, driving).every((m) => !m.money),
     ).toBe(true);
+  });
+});
+
+describe('savings and spending', () => {
+  const saving: Finance = {
+    ...DEFAULT_FINANCE,
+    ficaPct: 0,
+    paySchedule: 'biweekly',
+    bills: [{ id: 'r', name: 'Rent', amount: 500, per: 'month' }],
+    savings: [
+      {
+        id: 'e',
+        name: 'Emergency',
+        balance: 1000,
+        asOf: '2030-01-06',
+        amount: 50,
+        unit: 'paycheck',
+      },
+      { id: 'v', name: 'Vacation', balance: 0, asOf: '2030-01-06', amount: 10, unit: 'percent' },
+    ],
+  };
+
+  it('takes savings (dollars per paycheck or % of take-home) and spending off left over', () => {
+    const m = moneyFrom(2000, saving, 1, 20, undefined, {
+      total: 130,
+      count: 3,
+      byCategory: [
+        ['Groceries', 100],
+        ['Dining', 30],
+      ],
+    });
+    // $50 × 26 paychecks ÷ 12, and 10% of $2,000 take-home.
+    expect(m.items['save:e']).toBeCloseTo((50 * 26) / 12);
+    expect(m.items['save:v']).toBeCloseTo(200);
+    expect(m.saved).toBeCloseTo((50 * 26) / 12 + 200);
+    expect(m.items['bill:r']).toBe(500);
+    expect(m.items['spend:Groceries']).toBe(100);
+    expect(m.spending).toBe(130);
+    expect(m.leftOver).toBeCloseTo(2000 - m.saved - 500 - 20 - 130);
+    // A month is 26 ÷ 12 paychecks.
+    expect(perPaycheck(m, 'biweekly')).toBeCloseTo(2000 / (26 / 12));
+  });
+
+  it('a year adds up its lines, and counts spending only for the days counted', () => {
+    const rule: PayRule = { hourlyRate: 20, overtime: { kind: 'none' }, timeOffPay: {} };
+    const entries = of(day('2030-01-07', { start: '08:00', end: '16:00' }));
+    const buy = (date: string, amount: number) => ({
+      id: date,
+      date,
+      amount,
+      description: 'Store',
+      category: 'Shopping',
+      source: 'hand' as const,
+    });
+    const months = yearMoney(
+      entries,
+      2030,
+      '2030-02-10',
+      rule,
+      saving,
+      driving,
+      undefined,
+      undefined,
+      [
+        buy('2030-01-02', 99), // before the first logged day
+        buy('2030-01-20', 40),
+        buy('2030-02-03', 25),
+      ],
+    );
+    expect(months[0].money!.spending).toBe(40);
+    expect(months[1].money!.spending).toBe(25);
+    expect(months[0].money!.paidHours).toBe(8);
+    const year = totalMoney(months).money;
+    expect(year.items['spend:Shopping']).toBe(65);
+    expect(year.months).toBeCloseTo(25 / 31 + 10 / 28);
+  });
+
+  it("estimates each account's balance from the pay logged since it was entered", () => {
+    const rule: PayRule = { hourlyRate: 25, overtime: { kind: 'none' }, timeOffPay: {} };
+    const entries = of(
+      day('2030-01-06', { start: '08:00', end: '16:00' }), // the balance day: already in it
+      day('2030-01-07', { start: '08:00', end: '16:00' }),
+    );
+    const [e, v] = accountsNow(saving.savings, entries, '2030-01-12', rule, saving);
+    // Jan 7–12: 6 days of $50 a paycheck, spread evenly.
+    expect(e.added).toBeCloseTo(((50 * 26) / 12) * ((6 * 12) / 365.25));
+    expect(e.balance).toBeCloseTo(1000 + e.added);
+    // 10% of $200 take-home.
+    expect(v.added).toBeCloseTo(20);
+    expect(accountsNow(saving.savings, entries, '2030-01-06', rule, saving)[0].added).toBe(0);
   });
 });

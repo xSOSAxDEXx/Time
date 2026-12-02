@@ -369,7 +369,22 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   includes them in the Money tab: their take-home is added and their bills
   taken off "left over". Turning it off keeps what was entered.
 - Three levels per month and year: **gross → take-home → left over**
-  (after bills and gas). Chart of each month's gross pay split into taxes,
+  (after savings, bills, gas and spending).
+- **Money tab redone** (owner request, 2 Dec 2026: the boxes were
+  confusing): Month / Year with ‹ ›, and a line-by-line "Where your pay
+  went" statement (`MoneyStatement`) listing every tax, deduction, savings
+  account, bill, gas and spending category; anything not set up says so.
+  Mileage reimbursement is shown as not counted.
+- **Savings accounts** (owner request, 2 Dec 2026): balance, the day it was
+  checked, and $ per paycheck or % of take-home going in (`finance.savings`).
+  Comes off take-home; each balance is estimated forward from pay logged
+  since (spread evenly, no interest).
+- **Spending** (owner's choice: card statement import and by hand; no card
+  linking, which would need a bank-link service, an account and a server):
+  a CSV statement from the card's website (`timecard/spending.ts`), or
+  purchases typed in. Card payments left out, refunds count against,
+  duplicates skipped. Kept in `store/spending.ts` (`clocked-spending`) and
+  in backups (`spending`). Chart of each month's gross pay split into taxes,
   deductions, bills and gas, and left over; plus figures for this month
   and this year.
 - Fixed amounts are spread evenly over the year; a month only partly
@@ -476,6 +491,7 @@ src/notifications/  # clock-out reminder (native + web)
 src/geofence/       # arrive and leave: prompts, background task (Android)
 src/calendar/       # the phone's calendar: event ↔ plan conversion, read/write (Android)
 src/plans/          # saving reminders and planned time off (fill, calendar)
+src/spending/       # importing card statements
 src/theme/          # colours, typography, spacing
 src/pwa/            # service worker registration
 assets/brand/       # logo artwork + generated icons

@@ -32,6 +32,8 @@ const light = {
     grid: '#ECEEF1',
     reference: '#8A94A3',
     other: '#7C5CD6',
+    saved: '#C28A12',
+    spending: '#D6457A',
   },
 };
 
@@ -62,6 +64,8 @@ const dark: Palette = {
     grid: '#232A32',
     reference: '#6B7684',
     other: '#9278E8',
+    saved: '#E0B341',
+    spending: '#E36A96',
   },
 };
 

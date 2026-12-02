@@ -1,0 +1,367 @@
+import { router, type Href } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { Finance, Partner, PaySchedule } from '@/store/settings';
+import { formatMiles, perPaycheck, type DrivingTotals, type Money } from '@/timecard/money';
+import { formatMoney } from '@/timecard/pay';
+import { radius, space, useTheme } from '@/theme';
+
+import { AppText } from './AppText';
+import { partnerName } from './PartnerSection';
+
+type Props = {
+  money: Money;
+  driving: DrivingTotals | null;
+  finance: Finance;
+  partner: Partner;
+  hourlyRate: number;
+  /** Mileage reimbursement for the period, shown apart: it isn't counted. */
+  reimbursement: number | null;
+  /** Gas is set up (MPG and price). */
+  gasSet: boolean;
+};
+
+type Line = { label: string; amount: number; note?: string };
+
+const PAYCHECK_WORD: Record<PaySchedule, string> = {
+  weekly: 'weekly paycheck',
+  biweekly: 'paycheck (every 2 weeks)',
+  semimonthly: 'paycheck (twice a month)',
+  monthly: 'monthly paycheck',
+};
+
+/** "62.5". */
+const hours = (h: number) => String(Math.round(h * 100) / 100);
+
+/**
+ * Where the pay went, line by line (owner request, 2 Dec 2026: the boxes
+ * were confusing and it wasn't clear what was counted). Every amount that
+ * makes up "left over" is listed under its heading, and anything not set up
+ * says so with where to set it, so nothing is counted out of sight.
+ */
+export function MoneyStatement({
+  money: m,
+  driving,
+  finance,
+  partner,
+  hourlyRate,
+  reimbursement,
+  gasSet,
+}: Props) {
+  const { colors } = useTheme();
+  const c = colors.chart;
+  const who = partnerName(partner);
+  const item = (key: string) => m.items[key] ?? 0;
+
+  const taxes: Line[] = [
+    { label: 'Federal income tax', amount: m.federal },
+    { label: 'State income tax', amount: m.state },
+    { label: 'Local or city tax', amount: m.local },
+    { label: 'Social Security + Medicare', amount: m.fica },
+  ].filter((l) => l.amount > 0.004);
+  const deductions: Line[] = finance.deductions.map((d) => ({
+    label: d.name,
+    amount: item(`ded:${d.id}`),
+    note: d.pretax ? 'before tax' : undefined,
+  }));
+  const saved: Line[] = (finance.savings ?? []).map((a) => ({
+    label: a.name,
+    amount: item(`save:${a.id}`),
+    note:
+      a.unit === 'percent' ? `${a.amount}% of take-home` : `${formatMoney(a.amount)} a paycheck`,
+  }));
+  const bills: Line[] = [
+    ...finance.bills.map((b) => ({ label: b.name, amount: item(`bill:${b.id}`) })),
+    ...(partner.enabled
+      ? partner.bills.map((b) => ({ label: `${b.name} (${who})`, amount: item(`pbill:${b.id}`) }))
+      : []),
+  ];
+  const spent: Line[] = Object.entries(m.items)
+    .filter(([k]) => k.startsWith('spend:'))
+    .map(([k, amount]) => ({ label: k.slice(6), amount }))
+    .sort((a, b) => b.amount - a.amount);
+  const miles = driving ? driving.miles + driving.commuteMiles : 0;
+  const each = perPaycheck(m, finance.paySchedule);
+  const perHour = m.paidHours > 0 ? m.takeHome / m.paidHours : null;
+
+  // The bar: what each part is of everything coming in.
+  const income = m.gross + m.partnerTakeHome;
+  const parts = [
+    { label: 'Taxes', value: m.taxes, color: c.timeOff },
+    { label: 'Deductions', value: m.deductions, color: c.other },
+    { label: 'Saved', value: m.saved, color: c.saved },
+    { label: 'Bills and gas', value: m.bills + m.partnerBills + m.gas, color: c.onSite },
+    { label: 'Spending', value: m.spending, color: c.spending },
+    { label: 'Left over', value: Math.max(0, m.leftOver), color: c.remote },
+  ]
+    .filter((p) => p.value > 0.5)
+    // `share`, not `value`, in styles (Reanimated's Babel plugin flags `.value`).
+    .map((p) => ({ ...p, share: p.value }));
+  const barTotal = parts.reduce((s, p) => s + p.value, 0);
+
+  return (
+    <View style={styles.wrap}>
+      {barTotal > 0 && income > 0 ? (
+        <View
+          accessible
+          accessibilityLabel={`Where it went: ${parts.map((p) => `${p.label} ${Math.round((p.value / barTotal) * 100)}%`).join(', ')}`}
+          style={styles.barBlock}>
+          <View style={[styles.bar, { backgroundColor: c.grid }]}>
+            {parts.map((p) => (
+              <View key={p.label} style={{ flex: p.share, backgroundColor: p.color }} />
+            ))}
+          </View>
+          <View style={styles.legend}>
+            {parts.map((p) => (
+              <View key={p.label} style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: p.color }]} />
+                <AppText variant="caption" tone="muted">
+                  {p.label} {Math.round((p.value / barTotal) * 100)}%
+                </AppText>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      <Total
+        label="Gross pay"
+        amount={m.gross}
+        note={[
+          `${hours(m.paidHours)} hours paid at ${formatMoney(hourlyRate)} an hour`,
+          m.unpaidHours > 0.004 ? `${hours(m.unpaidHours)} hours past the salary cap not paid` : '',
+        ]
+          .filter(Boolean)
+          .join('. ')}
+      />
+
+      <Group
+        title="Taxes"
+        sign="−"
+        lines={taxes}
+        empty="No taxes set up."
+        fix="/settings"
+        color={c.timeOff}
+      />
+      <Group
+        title="Paycheck deductions"
+        sign="−"
+        lines={deductions}
+        empty="None set up (401(k), health insurance…)."
+        fix="/settings"
+        color={c.other}
+      />
+      <Total
+        label="Take-home pay"
+        amount={m.takeHome}
+        note={[
+          each != null ? `About ${formatMoney(each)} a ${PAYCHECK_WORD[finance.paySchedule]}` : '',
+          perHour != null ? `${formatMoney(perHour)} for each hour paid` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      />
+      {partner.enabled ? (
+        <Row label={`${who}'s take-home`} sign="+" amount={m.partnerTakeHome} strong />
+      ) : null}
+
+      <Group
+        title="Into savings"
+        sign="−"
+        lines={saved}
+        empty="No savings accounts."
+        fix="/savings"
+        fixLabel="Add one"
+        color={c.saved}
+      />
+      <Group
+        title="Bills"
+        sign="−"
+        lines={bills}
+        empty="No bills set up."
+        fix="/settings"
+        color={c.onSite}
+      />
+      <Group
+        title="Gas"
+        sign="−"
+        lines={
+          gasSet && miles
+            ? [
+                {
+                  label: 'Estimated',
+                  amount: m.gas,
+                  note: `${formatMiles(miles)}: ${[
+                    driving!.trips
+                      ? `${driving!.trips} ${driving!.trips === 1 ? 'drive' : 'drives'}`
+                      : '',
+                    driving!.commuteMiles
+                      ? `commute on ${driving!.commuteDays} ${driving!.commuteDays === 1 ? 'day' : 'days'}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}`,
+                },
+              ]
+            : []
+        }
+        empty={gasSet ? 'No miles driven.' : 'Not counted: add MPG and gas price in Driving.'}
+        fix={gasSet ? undefined : '/settings'}
+        color={c.onSite}
+      />
+      <Group
+        title="Other spending"
+        sign="−"
+        lines={spent}
+        empty="No purchases logged."
+        fix="/spending"
+        fixLabel="Add or import"
+        color={c.spending}
+      />
+
+      <View style={[styles.final, { borderColor: colors.text }]}>
+        <Row
+          label={partner.enabled ? `Left over with ${who}` : 'Left over'}
+          sign="="
+          amount={m.leftOver}
+          strong
+          tone={m.leftOver < 0 ? 'bad' : 'good'}
+        />
+        <AppText variant="caption" tone="muted">
+          {m.leftOver < 0
+            ? 'Spent more than came in. Short by ' + formatMoney(-m.leftOver) + '.'
+            : 'What you have to spend or save after everything above.'}
+        </AppText>
+      </View>
+
+      {reimbursement != null && reimbursement > 0 ? (
+        <View style={[styles.aside, { backgroundColor: colors.surfaceSoft }]}>
+          <AppText variant="label">Not counted above</AppText>
+          <Row label="Mileage reimbursement" amount={reimbursement} />
+          <AppText variant="caption" tone="muted">
+            For drives logged as work, at your rate per mile. Not every employer pays it, so add it
+            yourself if yours does.
+          </AppText>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Row({
+  label,
+  amount,
+  sign,
+  strong,
+  note,
+  tone,
+  indent,
+}: {
+  label: string;
+  amount: number;
+  sign?: string;
+  strong?: boolean;
+  note?: string;
+  tone?: 'good' | 'bad';
+  indent?: boolean;
+}) {
+  const said = sign === '−' ? 'minus ' : sign === '+' ? 'plus ' : '';
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${said}${formatMoney(amount)}${note ? `, ${note}` : ''}`}
+      style={[styles.row, indent && styles.indent]}>
+      <View style={styles.grow}>
+        <AppText variant={strong ? 'bodyStrong' : 'body'}>{label}</AppText>
+        {note ? (
+          <AppText variant="caption" tone="muted">
+            {note}
+          </AppText>
+        ) : null}
+      </View>
+      <AppText variant={strong ? 'number' : 'body'} tone={tone} style={styles.amount}>
+        {sign && sign !== '=' ? `${sign} ` : ''}
+        {formatMoney(amount)}
+      </AppText>
+    </View>
+  );
+}
+
+function Total({ label, amount, note }: { label: string; amount: number; note?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.total, { borderColor: colors.border }]}>
+      <Row label={label} amount={amount} strong note={note} />
+    </View>
+  );
+}
+
+function Group({
+  title,
+  sign,
+  lines,
+  empty,
+  fix,
+  fixLabel = 'Set up',
+  color,
+}: {
+  title: string;
+  sign: string;
+  lines: Line[];
+  empty: string;
+  fix?: Href;
+  fixLabel?: string;
+  color: string;
+}) {
+  const sum = lines.reduce((s, l) => s + l.amount, 0);
+  return (
+    <View style={styles.group}>
+      <View style={styles.groupHead}>
+        <View style={[styles.swatch, { backgroundColor: color }]} />
+        <View style={styles.grow}>
+          <Row label={title} sign={lines.length ? sign : undefined} amount={sum} strong />
+        </View>
+      </View>
+      {lines.length ? (
+        lines.map((l, i) => (
+          <Row key={`${l.label}-${i}`} label={l.label} amount={l.amount} note={l.note} indent />
+        ))
+      ) : (
+        <View style={[styles.row, styles.indent]}>
+          <AppText variant="caption" tone="muted" style={styles.grow}>
+            {empty}
+          </AppText>
+          {fix ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${fixLabel}: ${title}`}
+              hitSlop={12}
+              onPress={() => router.push(fix)}>
+              <AppText variant="label" tone="accent">
+                {fixLabel}
+              </AppText>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: space.sm },
+  barBlock: { gap: space.sm, marginBottom: space.sm },
+  bar: { flexDirection: 'row', height: 14, borderRadius: radius.sm, overflow: 'hidden', gap: 2 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: space.xs },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  swatch: { width: 10, height: 10, borderRadius: 3 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  indent: { paddingLeft: space.lg },
+  grow: { flex: 1 },
+  amount: { textAlign: 'right', minWidth: 96 },
+  total: { borderTopWidth: 1, paddingTop: space.sm },
+  group: { gap: 4 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  final: { borderTopWidth: 2, paddingTop: space.sm, gap: 2 },
+  aside: { gap: space.xs, padding: space.sm, borderRadius: radius.md, marginTop: space.sm },
+});

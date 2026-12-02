@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { GeoPlace } from '@/geofence/engine';
 import { STANDARD_HOLIDAYS, type HolidayRule } from '@/timecard/holidays';
 import type { Plan } from '@/timecard/plans';
+import type { DateKey } from '@/timecard/types';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
@@ -54,6 +55,22 @@ export type Deduction = {
 /** A household bill paid from take-home pay. */
 export type Bill = { id: string; name: string; amount: number; per: 'week' | 'month' | 'year' };
 
+/**
+ * A savings account (owner request, 2 Dec 2026): its balance on a day, and
+ * what goes into it from each paycheck, as dollars or a % of take-home
+ * (like a direct deposit split). Comes out of take-home before bills.
+ */
+export type SavingsAccount = {
+  id: string;
+  name: string;
+  /** The balance on `asOf`, as the person last checked it. */
+  balance: number;
+  asOf: DateKey;
+  /** Put in from each paycheck: dollars, or % of take-home. 0 for none. */
+  amount: number;
+  unit: 'paycheck' | 'percent';
+};
+
 /** How a tax or deduction is given: % of pay, $ per paycheck or $ per month. */
 export type AmountUnit = 'percent' | 'paycheck' | 'month';
 
@@ -75,6 +92,8 @@ export type Finance = {
   taxUnits?: Partial<Record<TaxKey, AmountUnit>>;
   deductions: Deduction[];
   bills: Bill[];
+  /** Savings accounts and what each paycheck puts in them. */
+  savings: SavingsAccount[];
 };
 
 export const DEFAULT_FINANCE: Finance = {
@@ -85,6 +104,7 @@ export const DEFAULT_FINANCE: Finance = {
   ficaPct: 7.65,
   deductions: [],
   bills: [],
+  savings: [],
 };
 
 /**

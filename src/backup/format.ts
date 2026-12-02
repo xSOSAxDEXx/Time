@@ -27,12 +27,14 @@ import {
   type TaxKey,
   type OvertimeRule,
   type Route,
+  type SavingsAccount,
   type Settings,
 } from '@/store/settings';
 import { MAX_BREAKS } from '@/timecard/breaks';
 import { isClockTime, isDateKey, toKey } from '@/timecard/dates';
 import type { HolidayRule } from '@/timecard/holidays';
 import { MAX_PLANS, type Plan } from '@/timecard/plans';
+import { MAX_PURCHASES, type Purchase } from '@/timecard/spending';
 import {
   isEmptyEntry,
   type BreakTime,
@@ -54,9 +56,16 @@ export type Backup = {
   settings: Settings;
   /** Logged days, oldest first. Company holidays counted automatically aren't included. */
   entries: Entry[];
+  /** Purchases outside the bills (added 2 Dec 2026; older backups have none). */
+  spending?: Purchase[];
 };
 
-export function buildBackup(settings: Settings, entries: Entries, now = new Date()): Backup {
+export function buildBackup(
+  settings: Settings,
+  entries: Entries,
+  now = new Date(),
+  purchases: Purchase[] = [],
+): Backup {
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -65,6 +74,7 @@ export function buildBackup(settings: Settings, entries: Entries, now = new Date
     entries: Object.values(entries)
       .filter((e) => !isEmptyEntry(e))
       .sort((a, b) => (a.date < b.date ? -1 : 1)),
+    spending: purchases,
   };
 }
 
@@ -93,6 +103,8 @@ export type ParsedBackup = {
   repairedDays: number;
   /** Settings that couldn't be read and were left out. */
   skippedSettings: number;
+  /** Purchases, when the file has them (newer Punch'd backups). Unreadable ones are skipped. */
+  purchases?: Purchase[];
 };
 
 export type ParseResult = ({ ok: true } & ParsedBackup) | { ok: false; message: string };
@@ -321,6 +333,42 @@ function readBills(v: unknown): Bill[] {
 
 const SCHEDULES = ['weekly', 'biweekly', 'semimonthly', 'monthly'] as const;
 
+function readSavings(v: unknown): SavingsAccount[] {
+  return Array.isArray(v)
+    ? v.slice(0, MAX_LIST).flatMap((a, i): SavingsAccount[] => {
+        if (!isObject(a) || !isString(a.name) || !isDateKey(a.asOf)) return [];
+        const unit = a.unit === 'percent' ? 'percent' : a.unit === 'paycheck' ? 'paycheck' : null;
+        const amount =
+          unit === 'percent' ? (inRange(a.amount, 0, 100) ? a.amount : null) : money(a.amount);
+        const balance = inRange(a.balance, -MAX_MONEY * 10, MAX_MONEY * 10) ? a.balance : null;
+        if (!unit || amount == null || balance == null) return [];
+        return [
+          { id: id(a.id, i), name: a.name.slice(0, MAX_TEXT), balance, asOf: a.asOf, amount, unit },
+        ];
+      })
+    : [];
+}
+
+/** Purchases from a backup; unreadable ones are left out. */
+export function readPurchases(v: unknown): Purchase[] {
+  return Array.isArray(v)
+    ? v.slice(0, MAX_PURCHASES).flatMap((p, i): Purchase[] => {
+        if (!isObject(p) || !isDateKey(p.date) || !inRange(p.amount, -MAX_MONEY, MAX_MONEY))
+          return [];
+        return [
+          {
+            id: id(p.id, i),
+            date: p.date,
+            amount: p.amount,
+            description: isString(p.description) ? p.description.slice(0, MAX_TEXT) : 'Purchase',
+            category: isString(p.category) && p.category ? p.category.slice(0, 40) : 'Other',
+            source: p.source === 'statement' ? 'statement' : 'hand',
+          },
+        ];
+      })
+    : [];
+}
+
 function readFinance(v: unknown): Finance | null {
   if (!isObject(v)) return null;
   const deductions: Deduction[] = Array.isArray(v.deductions)
@@ -363,6 +411,7 @@ function readFinance(v: unknown): Finance | null {
     ...(Object.keys(taxUnits).length ? { taxUnits } : {}),
     deductions,
     bills,
+    savings: readSavings(v.savings),
   };
 }
 
@@ -590,6 +639,7 @@ export function parseBackup(text: string): ParseResult {
       ...days,
       settings,
       skippedSettings: skipped,
+      ...(Array.isArray(data.spending) ? { purchases: readPurchases(data.spending) } : {}),
     };
   }
 

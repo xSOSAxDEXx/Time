@@ -1,35 +1,38 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { ChoiceChips } from '@/components/ChoiceChips';
 import { ColumnChart, type ChartBar } from '@/components/ColumnChart';
 import { EmptyState } from '@/components/EmptyState';
+import { MoneyStatement } from '@/components/MoneyStatement';
 import { partnerName } from '@/components/PartnerSection';
 import { DollarIcon } from '@/components/icons';
 import { Screen } from '@/components/Screen';
-import { StatCard } from '@/components/StatCard';
 import { useHydrated } from '@/hooks/useHydrated';
 import { usePayRule } from '@/hooks/usePayRule';
 import { useTimeCard } from '@/hooks/useTimeCard';
 import { useToday } from '@/hooks/useToday';
 import { useEntries } from '@/store/entries';
-import { DEFAULT_PARTNER, useSettings } from '@/store/settings';
-import { addDays, fromKey, mondayOf } from '@/timecard/dates';
+import { DEFAULT_PARTNER, useSettings, type SavingsAccount } from '@/store/settings';
+import { useSpending } from '@/store/spending';
+import { addDays, formatShortDate, fromKey, mondayOf } from '@/timecard/dates';
 import {
+  accountsNow,
   firstLoggedDay,
   formatDollars,
-  formatMiles,
   MONEY_NOTE,
   totalMoney,
   yearMoney,
-  type DrivingTotals,
-  type Money,
   type MonthMoney,
 } from '@/timecard/money';
 import { formatMoney, showsPay } from '@/timecard/pay';
 import { radius, space, useTheme, WIDE_BREAKPOINT } from '@/theme';
+
+/** A stable empty list, for settings saved before savings existed. */
+const NO_ACCOUNTS: SavingsAccount[] = [];
 
 const MONTHS = [
   'January',
@@ -46,66 +49,51 @@ const MONTHS = [
   'December',
 ];
 
-/** "Taxes $113 · gas $3": the parts that aren't zero, or `none` when all are. */
-const parts = (items: [string, number][], none: string) =>
-  items
-    .filter(([, n]) => n)
-    .map(([label, n]) => `${label} ${formatDollars(n)}`)
-    .join(' · ') || none;
-/** What came off, for a note under take-home. */
-const offNote = (m: Money) =>
-  parts(
-    [
-      ['Taxes', m.taxes],
-      ['deductions', m.deductions],
-    ],
-    'No taxes or deductions set',
-  );
-const billsNote = (m: Money) =>
-  parts(
-    [
-      ['Bills', m.bills + m.partnerBills],
-      ['gas', m.gas],
-    ],
-    'No bills set',
-  );
-/** A month's miles: drives and the daily commute. */
-const monthMiles = (m: MonthMoney) => (m.driving ? m.driving.miles + m.driving.commuteMiles : 0);
-/** All the bills and gas that come out of take-home. */
-const spending = (m: Money) => m.bills + m.partnerBills + m.gas;
+const VIEWS = ['Month', 'Year'];
 
 /**
- * Money (CLAUDE.md §3.12–3.13): each month's estimated pay, what comes off
- * it, and what's left after bills and gas; plus miles driven.
+ * Money (CLAUDE.md §3.12–3.13; redone 2 Dec 2026 at the owner's request):
+ * a month or a year at a time, with a line-by-line statement of where the
+ * pay went (taxes, deductions, savings, bills, gas, spending) and what's
+ * left; savings balances, spending by category, and each month of the year.
  */
 export default function MoneyScreen() {
   const { colors } = useTheme();
   const today = useToday();
   const thisYear = fromKey(today).getFullYear();
+  const thisMonth = fromKey(today).getMonth();
   const [year, setYear] = useState(thisYear);
+  const [month, setMonth] = useState(thisMonth);
+  const [view, setView] = useState<'Month' | 'Year'>('Month');
   const entriesReady = useHydrated(useEntries);
   const settingsReady = useHydrated(useSettings);
-  const ready = entriesReady && settingsReady;
+  const spendingReady = useHydrated(useSpending);
+  const ready = entriesReady && settingsReady && spendingReady;
   const rule = usePayRule();
   const finance = useSettings((s) => s.finance);
   const driving = useSettings((s) => s.driving);
   const partner = useSettings((s) => s.partner) ?? DEFAULT_PARTNER;
-  const withPartner = partner.enabled;
-  const who = partnerName(partner);
+  const purchases = useSpending((s) => s.purchases);
   const allEntries = useEntries((s) => s.entries);
   const { width } = useWindowDimensions();
   const wide = Platform.OS === 'web' && width >= WIDE_BREAKPOINT;
+  const c = colors.chart;
+  const savings = finance.savings ?? NO_ACCOUNTS;
 
   // Whole weeks either side of the year, so overtime adds up by week.
   const { entries } = useTimeCard(mondayOf(`${year}-01-01`), addDays(mondayOf(`${year}-12-31`), 6));
   const first = useMemo(() => firstLoggedDay(allEntries), [allEntries]);
   const months = useMemo(
-    () => yearMoney(entries, year, today, rule, finance, driving, first, partner),
-    [entries, year, today, rule, finance, driving, first, partner],
+    () => yearMoney(entries, year, today, rule, finance, driving, first, partner, purchases),
+    [entries, year, today, rule, finance, driving, first, partner, purchases],
   );
-  const total = totalMoney(months);
-  const now = year === thisYear ? months[fromKey(today).getMonth()] : null;
-  const c = colors.chart;
+  // Savings balances run from the earliest balance day to today.
+  const earliest = savings.reduce((min, a) => (a.asOf < min ? a.asOf : min), today);
+  const sinceBalances = useTimeCard(mondayOf(earliest), addDays(mondayOf(today), 6)).entries;
+  const balances = useMemo(
+    () => accountsNow(savings, sinceBalances, today, rule, finance),
+    [savings, sinceBalances, today, rule, finance],
+  );
 
   if (!ready) return <Screen>{null}</Screen>;
 
@@ -125,6 +113,33 @@ export default function MoneyScreen() {
     );
   }
 
+  const year_ = totalMoney(months);
+  const picked: MonthMoney | null = view === 'Month' ? months[month] : null;
+  const shown = view === 'Month' ? picked?.money : months.some((m) => m.money) ? year_.money : null;
+  const shownDriving = view === 'Month' ? (picked?.driving ?? null) : year_.driving;
+  const partOfMonth = picked && picked.money && picked.share < 0.999;
+  const periodName =
+    view === 'Month'
+      ? `${MONTHS[month]} ${year}${partOfMonth ? (year === thisYear && month === thisMonth ? ' so far' : ' (from your first day)') : ''}`
+      : `${year}${year === thisYear ? ' so far' : ''}`;
+
+  const atLatest = view === 'Month' ? year === thisYear && month >= thisMonth : year >= thisYear;
+  const step = (by: number) => {
+    if (view === 'Year') return setYear(year + by);
+    const m = month + by;
+    if (m < 0) {
+      setYear(year - 1);
+      setMonth(11);
+    } else if (m > 11) {
+      setYear(year + 1);
+      setMonth(0);
+    } else setMonth(m);
+  };
+  const openMonth = (i: number) => {
+    setMonth(i);
+    setView('Month');
+  };
+
   const bars: ChartBar[] = months.map((m, i) => {
     const money = m.money;
     const short = MONTHS[i].slice(0, 3);
@@ -138,29 +153,39 @@ export default function MoneyScreen() {
         rows: [],
       };
     }
-    // Take-home (with a partner's) splits into bills and gas, and what's left;
-    // short months show the gap.
-    const spent = Math.min(Math.max(0, money.takeHome + money.partnerTakeHome), spending(money));
-    const left = Math.max(0, money.leftOver);
+    // Everything coming in, split by where it went. A short month shows the gap.
+    let room = Math.max(0, money.takeHome + money.partnerTakeHome);
+    const take = (n: number) => {
+      const t = Math.min(room, Math.max(0, n));
+      room -= t;
+      return t;
+    };
+    const saved = take(money.saved);
+    const bills = take(money.bills + money.partnerBills + money.gas);
+    const spent = take(money.spending);
     return {
       key: m.month,
       label: short,
       segments: [
-        { value: left, color: c.remote },
-        { value: spent, color: c.onSite },
+        { value: Math.max(0, money.leftOver), color: c.remote },
+        { value: spent, color: c.spending },
+        { value: bills, color: c.onSite },
+        { value: saved, color: c.saved },
         { value: money.deductions, color: c.other },
         { value: money.taxes, color: c.timeOff },
       ],
-      title: `${MONTHS[i]} ${year}${m.share < 0.999 ? ' (so far)' : ''}`,
+      title: `${MONTHS[i]} ${year}${m.share < 0.999 ? ' (part)' : ''}`,
       rows: [
         { label: 'Gross pay', value: formatMoney(money.gross) },
         { label: 'Taxes', value: formatMoney(money.taxes), color: c.timeOff },
         { label: 'Deductions', value: formatMoney(money.deductions), color: c.other },
-        { label: 'Take-home', value: formatMoney(money.takeHome) },
-        ...(withPartner
-          ? [{ label: `${who}'s take-home`, value: formatMoney(money.partnerTakeHome) }]
-          : []),
-        { label: 'Bills and gas', value: formatMoney(spending(money)), color: c.onSite },
+        { label: 'Saved', value: formatMoney(money.saved), color: c.saved },
+        {
+          label: 'Bills and gas',
+          value: formatMoney(money.bills + money.partnerBills + money.gas),
+          color: c.onSite,
+        },
+        { label: 'Spending', value: formatMoney(money.spending), color: c.spending },
       ],
       footer:
         money.leftOver >= 0
@@ -169,57 +194,9 @@ export default function MoneyScreen() {
     };
   });
 
-  const driveCards = (label: string, d: DrivingTotals | null) =>
-    d && (d.trips || d.commuteMiles)
-      ? [
-          <StatCard
-            key={`${label}-miles`}
-            label={`Miles ${label}`}
-            value={formatMiles(d.miles + d.commuteMiles)}
-            note={[
-              d.trips ? `${d.trips} ${d.trips === 1 ? 'drive' : 'drives'}` : '',
-              d.commuteMiles
-                ? `commute ${formatMiles(d.commuteMiles)} (${d.commuteDays} ${d.commuteDays === 1 ? 'day' : 'days'})`
-                : '',
-              d.unknownTrips ? `${d.unknownTrips} without miles` : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            noteTone={d.unknownTrips ? 'warn' : 'muted'}
-          />,
-          ...(d.gas != null
-            ? [
-                <StatCard
-                  key={`${label}-gas`}
-                  label={`Gas ${label}`}
-                  value={formatDollars(d.gas)}
-                />,
-              ]
-            : []),
-          ...(d.reimbursement != null
-            ? [
-                <StatCard
-                  key={`${label}-reimb`}
-                  label={`Reimbursement ${label}`}
-                  value={formatDollars(d.reimbursement)}
-                  note="If your employer pays mileage"
-                />,
-              ]
-            : []),
-        ]
-      : [];
-
-  const y = total.money;
-  const hasDriving = total.driving.trips > 0 || total.driving.commuteMiles > 0;
-  const leftLabel = withPartner ? `Left over with ${who}` : 'Left over';
-  const partnerCard = (m: Money) =>
-    withPartner ? (
-      <StatCard
-        label={`${who}'s take-home`}
-        value={formatDollars(m.partnerTakeHome)}
-        note={m.partnerBills ? `Their bills ${formatDollars(m.partnerBills)}` : undefined}
-      />
-    ) : null;
+  const totalSaved = balances.reduce((s, a) => s + a.balance, 0);
+  const card = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }];
+  const who = partnerName(partner);
 
   return (
     <Screen wide={wide}>
@@ -227,169 +204,234 @@ export default function MoneyScreen() {
         Money
       </AppText>
 
-      <View style={styles.yearRow}>
-        <Button label="‹" accessibilityLabel="Previous year" onPress={() => setYear(year - 1)} />
-        <AppText
-          variant="title"
-          accessibilityRole="header"
-          accessibilityLiveRegion="polite"
-          style={styles.yearText}>
-          {year}
-        </AppText>
-        <Button
-          label="›"
-          accessibilityLabel="Next year"
-          disabled={year >= thisYear}
-          onPress={() => setYear(year + 1)}
+      <View style={styles.controls}>
+        <ChoiceChips
+          label="Show a month or the year"
+          clearable={false}
+          options={VIEWS}
+          value={view}
+          onChange={(v) => setView(v === 'Year' ? 'Year' : 'Month')}
         />
+        <View style={styles.stepper}>
+          <Button
+            label="‹"
+            accessibilityLabel={view === 'Month' ? 'Previous month' : 'Previous year'}
+            onPress={() => step(-1)}
+          />
+          <AppText
+            variant="title"
+            accessibilityRole="header"
+            accessibilityLiveRegion="polite"
+            style={styles.stepText}>
+            {view === 'Month' ? `${MONTHS[month].slice(0, 3)} ${year}` : year}
+          </AppText>
+          <Button
+            label="›"
+            accessibilityLabel={view === 'Month' ? 'Next month' : 'Next year'}
+            disabled={atLatest}
+            onPress={() => step(1)}
+          />
+        </View>
       </View>
 
-      {now?.money ? (
-        <>
-          <AppText variant="label" tone="muted">
-            {MONTHS[fromKey(today).getMonth()]} so far
+      <View style={card}>
+        <AppText variant="title" accessibilityRole="header">
+          Where your pay went
+        </AppText>
+        <AppText variant="caption" tone="muted">
+          {periodName}
+          {partOfMonth
+            ? ` · ${Math.round(picked!.share * new Date(year, month + 1, 0).getDate())} of ${new Date(year, month + 1, 0).getDate()} days counted, so bills and fixed amounts are that share`
+            : ''}
+        </AppText>
+        {shown ? (
+          <MoneyStatement
+            money={shown}
+            driving={shownDriving}
+            finance={finance}
+            partner={partner}
+            hourlyRate={rule.hourlyRate ?? 0}
+            reimbursement={shownDriving?.reimbursement ?? null}
+            gasSet={!!driving.mpg && driving.gasPrice != null}
+          />
+        ) : (
+          <AppText tone="muted">
+            {first
+              ? `Nothing to count in ${view === 'Month' ? MONTHS[month] : 'this year'}: it's before your first logged day or still to come.`
+              : 'Log a day to see your money.'}
           </AppText>
-          <View style={styles.grid}>
-            <StatCard label="Gross pay" value={formatDollars(now.money.gross)} />
-            <StatCard
-              label="Take-home"
-              value={formatDollars(now.money.takeHome)}
-              note={offNote(now.money)}
+        )}
+      </View>
+
+      <View style={card}>
+        <View style={styles.headRow}>
+          <AppText variant="title" accessibilityRole="header" style={styles.grow}>
+            Savings
+          </AppText>
+          <Button label={savings.length ? 'Edit' : 'Add'} onPress={() => router.push('/savings')} />
+        </View>
+        {balances.length ? (
+          <>
+            {balances.map(({ account: a, balance, added }) => (
+              <View
+                key={a.id}
+                accessible
+                accessibilityLabel={`${a.name}: about ${formatMoney(balance)}`}
+                style={styles.row}>
+                <View style={styles.grow}>
+                  <AppText variant="bodyStrong">{a.name}</AppText>
+                  <AppText variant="caption" tone="muted">
+                    {a.amount
+                      ? a.unit === 'percent'
+                        ? `${a.amount}% of each paycheck`
+                        : `${formatMoney(a.amount)} each paycheck`
+                      : 'Nothing from pay'}
+                    {added > 0.004
+                      ? ` · ${formatMoney(a.balance)} on ${formatShortDate(a.asOf)} + about ${formatDollars(added)} since`
+                      : ` · as of ${formatShortDate(a.asOf)}`}
+                  </AppText>
+                </View>
+                <AppText variant="number">{formatMoney(balance)}</AppText>
+              </View>
+            ))}
+            {balances.length > 1 ? (
+              <View style={[styles.row, styles.sumRow, { borderColor: colors.border }]}>
+                <AppText variant="bodyStrong" style={styles.grow}>
+                  Total
+                </AppText>
+                <AppText variant="number">{formatMoney(totalSaved)}</AppText>
+              </View>
+            ) : null}
+            <AppText variant="caption" tone="muted">
+              Estimated today from the balances you entered and the pay logged since. Update a
+              balance to keep it true.
+            </AppText>
+          </>
+        ) : (
+          <AppText tone="muted">
+            Add your savings accounts and how much of each paycheck goes into them, and it comes off
+            take-home here.
+          </AppText>
+        )}
+      </View>
+
+      <View style={card}>
+        <View style={styles.headRow}>
+          <AppText variant="title" accessibilityRole="header" style={styles.grow}>
+            Spending
+          </AppText>
+          <Button label="Add or import" onPress={() => router.push('/spending')} />
+        </View>
+        <AppText tone="muted">
+          {purchases.length
+            ? `${purchases.length} ${purchases.length === 1 ? 'purchase' : 'purchases'} logged. ${shown?.spending ? `${formatMoney(shown.spending)} in ${periodName}, listed under Other spending above.` : `None in ${periodName}.`}`
+            : 'Import a card statement (CSV) or add purchases by hand to see where the rest of your money goes.'}
+        </AppText>
+      </View>
+
+      {months.some((m) => m.money) ? (
+        <>
+          <View style={card}>
+            <ColumnChart
+              title={`${year} by month`}
+              unit="money"
+              bars={bars}
+              reference={0}
+              allValues={wide}
+              legend={[
+                { label: 'Left over', color: c.remote },
+                { label: 'Spending', color: c.spending },
+                { label: 'Bills and gas', color: c.onSite },
+                { label: 'Saved', color: c.saved },
+                { label: 'Deductions', color: c.other },
+                { label: 'Taxes', color: c.timeOff },
+              ]}
             />
-            {partnerCard(now.money)}
-            <StatCard
-              label={leftLabel}
-              value={formatDollars(now.money.leftOver)}
-              note={billsNote(now.money)}
-              noteTone={now.money.leftOver < 0 ? 'warn' : 'muted'}
-            />
-            {driveCards('this month', now.driving)}
+            <AppText variant="caption" tone="muted">
+              Each column is the month&apos;s gross pay
+              {partner.enabled ? ` plus ${who}'s take-home` : ''}.{' '}
+              {Platform.OS === 'web' ? 'Hover over or tap' : 'Tap'} a column for its breakdown.
+            </AppText>
+          </View>
+
+          <View style={card}>
+            <AppText variant="title" accessibilityRole="header">
+              Months
+            </AppText>
+            <View style={styles.tableHead}>
+              <AppText variant="caption" tone="muted" style={styles.monthCol}>
+                Month
+              </AppText>
+              {['Take-home', 'Saved', 'Left over'].map((h) => (
+                <AppText key={h} variant="caption" tone="muted" style={styles.num}>
+                  {h}
+                </AppText>
+              ))}
+            </View>
+            {months.map((m, i) =>
+              m.money ? (
+                <Pressable
+                  key={m.month}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${MONTHS[i]}: take-home ${formatDollars(m.money.takeHome)}, saved ${formatDollars(m.money.saved)}, left over ${formatDollars(m.money.leftOver)}`}
+                  accessibilityHint="Shows this month"
+                  onPress={() => openMonth(i)}
+                  style={[
+                    styles.tableRow,
+                    { borderColor: colors.border },
+                    view === 'Month' && i === month && { backgroundColor: colors.surfaceSoft },
+                  ]}>
+                  <AppText variant="bodyStrong" style={styles.monthCol}>
+                    {MONTHS[i].slice(0, 3)}
+                  </AppText>
+                  <AppText variant="number" style={styles.num}>
+                    {formatDollars(m.money.takeHome)}
+                  </AppText>
+                  <AppText variant="number" style={styles.num}>
+                    {formatDollars(m.money.saved)}
+                  </AppText>
+                  <AppText
+                    variant="number"
+                    tone={m.money.leftOver < 0 ? 'bad' : 'primary'}
+                    style={styles.num}>
+                    {formatDollars(m.money.leftOver)}
+                  </AppText>
+                </Pressable>
+              ) : null,
+            )}
           </View>
         </>
       ) : null}
 
-      <AppText variant="label" tone="muted">
-        {year === thisYear ? 'This year so far' : `All of ${year}`}
-      </AppText>
-      <View style={styles.grid}>
-        <StatCard label="Gross pay" value={formatDollars(y.gross)} />
-        <StatCard label="Take-home" value={formatDollars(y.takeHome)} note={offNote(y)} />
-        {partnerCard(y)}
-        <StatCard
-          label={leftLabel}
-          value={formatDollars(y.leftOver)}
-          note={billsNote(y)}
-          noteTone={y.leftOver < 0 ? 'warn' : 'muted'}
-        />
-        <StatCard
-          label="Taxes"
-          value={formatDollars(y.taxes)}
-          note={parts(
-            [
-              ['Federal', y.federal],
-              ['state', y.state],
-              ['local', y.local],
-              ['Soc. Sec. + Medicare', y.fica],
-            ],
-            'No taxes set',
-          )}
-        />
-        {hasDriving ? driveCards('this year', total.driving) : null}
-      </View>
-
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <ColumnChart
-          title="Pay by month"
-          unit="money"
-          bars={bars}
-          reference={0}
-          allValues={wide}
-          legend={[
-            { label: 'Left over', color: c.remote },
-            { label: 'Bills and gas', color: c.onSite },
-            { label: 'Deductions', color: c.other },
-            { label: 'Taxes', color: c.timeOff },
-          ]}
-        />
-        <AppText variant="caption" tone="muted">
-          Each column is the month&apos;s gross pay
-          {withPartner ? ` plus ${who}'s take-home` : ''}.{' '}
-          {Platform.OS === 'web' ? 'Hover over or tap' : 'Tap'} a column for its breakdown.
-        </AppText>
-      </View>
-
-      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <AppText variant="title" accessibilityRole="header">
-          Months
-        </AppText>
-        <View style={styles.tableHead}>
-          <AppText variant="caption" tone="muted" style={styles.monthCol}>
-            Month
-          </AppText>
-          {['Gross', 'Take-home', withPartner ? 'Left (both)' : 'Left over'].map((h) => (
-            <AppText key={h} variant="caption" tone="muted" style={styles.num}>
-              {h}
-            </AppText>
-          ))}
-        </View>
-        {months.map((m, i) =>
-          m.money ? (
-            <View
-              key={m.month}
-              accessible
-              accessibilityLabel={`${MONTHS[i]}: gross ${formatDollars(m.money.gross)}, take-home ${formatDollars(m.money.takeHome)}, ${leftLabel.toLowerCase()} ${formatDollars(m.money.leftOver)}${monthMiles(m) ? `, ${formatMiles(monthMiles(m))}` : ''}`}
-              style={[styles.tableRow, { borderColor: colors.border }]}>
-              <View style={styles.monthCol}>
-                <AppText variant="bodyStrong">{MONTHS[i].slice(0, 3)}</AppText>
-                {monthMiles(m) ? (
-                  <AppText variant="caption" tone="muted">
-                    {formatMiles(monthMiles(m))}
-                  </AppText>
-                ) : null}
-              </View>
-              <AppText variant="number" style={styles.num}>
-                {formatDollars(m.money.gross)}
-              </AppText>
-              <AppText variant="number" style={styles.num}>
-                {formatDollars(m.money.takeHome)}
-              </AppText>
-              <AppText
-                variant="number"
-                tone={m.money.leftOver < 0 ? 'warn' : 'primary'}
-                style={styles.num}>
-                {formatDollars(m.money.leftOver)}
-              </AppText>
-            </View>
-          ) : null,
-        )}
-        {months.every((m) => !m.money) ? (
-          <AppText tone="muted">Nothing logged in {year}.</AppText>
-        ) : null}
-      </View>
-
       <AppText variant="caption" tone="muted">
-        {MONEY_NOTE} Bills and fixed deductions are spread evenly over the year; the current month
-        counts only the days so far. Gas includes your daily commute on each day you clocked in.
-        {withPartner ? ` Left over includes ${who}'s take-home and bills.` : ''} Set rates and bills
-        in Settings → Finance and bills, Spouse or partner, and Driving.
+        {MONEY_NOTE} Bills, fixed deductions and per-paycheck amounts are spread evenly over the
+        year; a month only partly counted (the current one, or the one you started in) gets that
+        share. Gas includes your daily commute on each day you clocked in. Set rates in Settings →
+        Pay and money.
       </AppText>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  yearRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, maxWidth: 360 },
-  yearText: { flex: 1, textAlign: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  controls: { gap: space.sm },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.sm, maxWidth: 360 },
+  stepText: { flex: 1, textAlign: 'center' },
   card: { gap: space.md, padding: space.md, borderRadius: radius.lg, borderWidth: 1 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  sumRow: { borderTopWidth: 1, paddingTop: space.sm },
+  grow: { flex: 1 },
   tableHead: { flexDirection: 'row', gap: space.sm },
   tableRow: {
     flexDirection: 'row',
     gap: space.sm,
     alignItems: 'center',
     paddingVertical: space.sm,
+    paddingHorizontal: space.xs,
     borderTopWidth: 1,
+    borderRadius: radius.sm,
   },
-  monthCol: { width: 64 },
+  monthCol: { width: 56 },
   num: { flex: 1, textAlign: 'right' },
 });
