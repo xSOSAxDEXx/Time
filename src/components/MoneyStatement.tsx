@@ -72,7 +72,14 @@ export function MoneyStatement({
       a.unit === 'percent' ? `${a.amount}% of take-home` : `${formatMoney(a.amount)} a paycheck`,
   }));
   const bills: Line[] = [
-    ...finance.bills.map((b) => ({ label: b.name, amount: item(`bill:${b.id}`) })),
+    ...finance.bills.map((b) => {
+      const from = (finance.savings ?? []).find((a) => a.id === b.from);
+      return {
+        label: b.name,
+        amount: item(`bill:${b.id}`),
+        note: from ? `paid from ${from.name}` : undefined,
+      };
+    }),
     ...(partner.enabled
       ? partner.bills.map((b) => ({ label: `${b.name} (${who})`, amount: item(`pbill:${b.id}`) }))
       : []),

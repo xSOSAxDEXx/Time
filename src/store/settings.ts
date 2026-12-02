@@ -55,7 +55,14 @@ export type Deduction = {
 };
 
 /** A household bill paid from take-home pay. */
-export type Bill = { id: string; name: string; amount: number; per: 'week' | 'month' | 'year' };
+export type Bill = {
+  id: string;
+  name: string;
+  amount: number;
+  per: 'week' | 'month' | 'year';
+  /** The savings account it's paid from (owner request, 2 Dec 2026), if any. */
+  from?: string;
+};
 
 /**
  * A savings account (owner request, 2 Dec 2026): its balance on a day, and

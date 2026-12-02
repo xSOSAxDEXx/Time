@@ -203,6 +203,43 @@ describe('Money tab', () => {
     });
   });
 
+  it('takes a bill paid from savings off that account, not off left over twice', async () => {
+    const f = useSettings.getState().finance;
+    useSettings.getState().update({
+      finance: {
+        ...f,
+        savings: [
+          {
+            id: 'e',
+            name: 'Emergency fund',
+            balance: 1000,
+            asOf: '2030-01-06',
+            amount: 50,
+            unit: 'paycheck',
+          },
+        ],
+      },
+    });
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await act(async () =>
+      fireEvent.press(screen.getByRole('radio', { name: 'Emergency fund', checked: false })),
+    );
+    expect(useSettings.getState().finance.bills[0].from).toBe('e');
+
+    await act(async () => router.push('/money'));
+    // $1,000 + about $17.80 from pay − about $164.27 of rent for Jan 7–11.
+    expect(await screen.findByLabelText('Emergency fund: about $853.52')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Left over: $345.72')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Rent: $161.29, paid from Emergency fund')).toBeOnTheScreen();
+
+    // Removing the account pays the bill from pay again.
+    await act(async () => router.push('/savings'));
+    await act(async () =>
+      fireEvent.press(await screen.findByRole('button', { name: 'Remove Emergency fund' })),
+    );
+    expect(useSettings.getState().finance.bills[0].from).toBeUndefined();
+  });
+
   it('adds purchases by hand and from a card statement', async () => {
     await renderRouter(routes, { initialUrl: '/money' });
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Add or import' })));

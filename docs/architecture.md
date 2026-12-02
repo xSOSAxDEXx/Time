@@ -158,6 +158,10 @@ flowchart LR
   E --> A["accountsNow<br/>savings balances today"]
 ```
 
+`accountsNow` takes each account's balance, adds its `save:` deposits
+since the balance day and takes off the bills paid from it (`Bill.from`),
+both spread evenly.
+
 `moneyFrom` also takes savings (dollars per paycheck, or % of take-home)
 and keeps every line in `items` (`ded:`, `bill:`, `pbill:`, `save:`,
 `spend:`) so the statement can list them. Purchases live in

@@ -329,6 +329,26 @@ describe('savings and spending', () => {
     expect(v.added).toBeCloseTo(20);
     expect(accountsNow(saving.savings, entries, '2030-01-06', rule, saving)[0].added).toBe(0);
   });
+
+  it('takes the bills paid from an account off its balance', () => {
+    const rule: PayRule = { hourlyRate: 25, overtime: { kind: 'none' }, timeOffPay: {} };
+    const paying: Finance = {
+      ...saving,
+      bills: [
+        { id: 'r', name: 'Rent', amount: 500, per: 'month', from: 'e' },
+        { id: 'p', name: 'Phone', amount: 60, per: 'month' },
+      ],
+    };
+    const [e, v] = accountsNow(paying.savings, {}, '2030-01-12', rule, paying);
+    // Jan 7–12: 6 days of $500 a month, spread evenly, as the deposits are.
+    const share = (6 * 12) / 365.25;
+    expect(e.paid).toBeCloseTo(500 * share);
+    expect(e.added).toBeCloseTo(((50 * 26) / 12) * share);
+    expect(e.balance).toBeCloseTo(1000 + e.added - e.paid);
+    expect(v.paid).toBe(0);
+    // Left over is the same either way: the bill still comes out of pay.
+    expect(moneyFrom(2000, paying).leftOver).toBeCloseTo(moneyFrom(2000, saving).leftOver - 60);
+  });
 });
 
 describe('gas: the card total and the work part', () => {

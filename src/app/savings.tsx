@@ -45,7 +45,14 @@ export default function SavingsScreen() {
   const rule = usePayRule();
   const set = (savings: SavingsAccount[]) => {
     const f = useSettings.getState().finance;
-    useSettings.getState().update({ finance: { ...f, savings } });
+    // A bill paid from an account that's gone is paid from pay again.
+    const ids = new Set(savings.map((a) => a.id));
+    const bills = f.bills.map((b) => {
+      if (!b.from || ids.has(b.from)) return b;
+      const { from: _gone, ...rest } = b;
+      return rest;
+    });
+    useSettings.getState().update({ finance: { ...f, savings, bills } });
   };
   const change = (id: string, patch: Partial<SavingsAccount>) =>
     set(accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)));
@@ -81,7 +88,7 @@ export default function SavingsScreen() {
         <AppText variant="bodyStrong">Estimated total: {formatMoney(total)}</AppText>
       ) : null}
 
-      {now.map(({ account: a, added, balance }) => (
+      {now.map(({ account: a, added, paid, balance }) => (
         <View key={a.id} style={card}>
           <Labeled label="Name">
             <TextField
@@ -145,8 +152,8 @@ export default function SavingsScreen() {
             variant="caption"
             tone="muted"
             accessibilityLabel={`${a.name}: about ${formatMoney(balance)} now`}>
-            {added > 0.004
-              ? `About ${formatMoney(balance)} now: ${formatMoney(a.balance)} on ${withYear(a.asOf)} + about ${formatMoney(added)} from pay since.`
+            {added > 0.004 || paid > 0.004
+              ? `About ${formatMoney(balance)} now: ${formatMoney(a.balance)} on ${withYear(a.asOf)}${added > 0.004 ? ` + about ${formatMoney(added)} from pay` : ''}${paid > 0.004 ? ` − about ${formatMoney(paid)} of bills paid from it` : ''} since.`
               : `${formatMoney(balance)} on ${withYear(a.asOf)}.`}
           </AppText>
           <Button

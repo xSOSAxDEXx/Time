@@ -329,7 +329,11 @@ your hours and the rates you enter: not a pay stub and not tax advice.
     dollars, before or after tax.
   - **Company 401(k) match** (optional): % of pay, $ per paycheck or $ per
     month. Leave it at 0 if there's none.
-  - **Bills** (rent, car, phone, ...): weekly, monthly or yearly.
+  - **Bills** (rent, car, phone, ...): weekly, monthly or yearly. With a
+    savings account set up, each bill has **Paid from**: pick the account
+    you pay it from (or **Not from savings**) and that account's balance
+    goes down by the bill, as your real account does. It still comes off
+    what's left over each month.
 - **Spouse or partner:** their take-home pay per paycheck, how often
   they're paid, and their bills. Turn on **Include in Money** to add them;
   turn it off to see just yours (what you entered is kept). Add a shared

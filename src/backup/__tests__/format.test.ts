@@ -75,7 +75,7 @@ describe("Punch'd backups", () => {
             pretax: true,
           },
         ],
-        bills: [{ id: 'b1', name: 'Phone', amount: 60, per: 'month' as const }],
+        bills: [{ id: 'b1', name: 'Phone', amount: 60, per: 'month' as const, from: 's1' }],
         savings: [
           {
             id: 's1',
@@ -242,7 +242,7 @@ describe("Punch'd backups", () => {
           paySchedule: 'daily',
           bills: [
             { name: 'Gym', amount: 40, per: 'day' },
-            { name: 'Car', amount: 300, per: 'month' },
+            { name: 'Car', amount: 300, per: 'month', from: 5 },
           ],
         },
         driving: {

@@ -639,15 +639,18 @@ export type AccountNow = {
   account: SavingsAccount;
   /** Estimated deposits since the balance was entered. */
   added: number;
-  /** The entered balance plus those deposits. */
+  /** Bills paid from it since then (each bill's monthly cost, spread evenly). */
+  paid: number;
+  /** The entered balance plus those deposits, less those bills. */
   balance: number;
 };
 
 /**
  * Each savings account's estimated balance today: the balance entered on
  * its day, plus what the pay logged since then would have put in (spread
- * evenly, not on the actual paydays). `entries` should cover from the
- * earliest balance day, with counted holidays.
+ * evenly, not on the actual paydays), less the bills paid from it since
+ * (spread evenly too). `entries` should cover from the earliest balance
+ * day, with counted holidays.
  */
 export function accountsNow(
   accounts: SavingsAccount[],
@@ -658,12 +661,15 @@ export function accountsNow(
 ): AccountNow[] {
   return accounts.map((account) => {
     const from = addDays(account.asOf, 1);
-    if (from > today) return { account, added: 0, balance: account.balance };
+    if (from > today) return { account, added: 0, paid: 0, balance: account.balance };
     const days = Math.round((fromKey(today).getTime() - fromKey(from).getTime()) / 86_400_000) + 1;
     const share = (days * 12) / 365.25;
     const m = moneyFrom(rangePay(entries, from, today, rule).total, finance, share);
     const added = m.items[`save:${account.id}`] ?? 0;
-    return { account, added, balance: account.balance + added };
+    const paid = finance.bills
+      .filter((b) => b.from === account.id)
+      .reduce((sum, b) => sum + perMonth(b.amount, b.per, 'monthly') * share, 0);
+    return { account, added, paid, balance: account.balance + added - paid };
   });
 }
 

@@ -344,7 +344,7 @@ export default function MoneyScreen() {
         </View>
         {balances.length ? (
           <>
-            {balances.map(({ account: a, balance, added }) => (
+            {balances.map(({ account: a, balance, added, paid }) => (
               <View
                 key={a.id}
                 accessible
@@ -358,8 +358,8 @@ export default function MoneyScreen() {
                         ? `${a.amount}% of each paycheck`
                         : `${formatMoney(a.amount)} each paycheck`
                       : 'Nothing from pay'}
-                    {added > 0.004
-                      ? ` · ${formatMoney(a.balance)} on ${formatShortDate(a.asOf)} + about ${formatDollars(added)} since`
+                    {added > 0.004 || paid > 0.004
+                      ? ` · ${formatMoney(a.balance)} on ${formatShortDate(a.asOf)}${added > 0.004 ? ` + about ${formatDollars(added)}` : ''}${paid > 0.004 ? ` − about ${formatDollars(paid)} bills` : ''} since`
                       : ` · as of ${formatShortDate(a.asOf)}`}
                   </AppText>
                 </View>

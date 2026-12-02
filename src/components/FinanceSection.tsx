@@ -242,7 +242,14 @@ export function FinanceSection() {
         bills={finance.bills}
         onChange={(bills) => set({ bills })}
         emptyNote="None yet. Add what you pay every month from your take-home pay."
+        accounts={finance.savings}
       />
+      {finance.savings?.length ? (
+        <AppText variant="caption" tone="muted">
+          Pay a bill from a savings account and that account&apos;s balance goes down by it, as your
+          real account does. It still comes off what&apos;s left over each month.
+        </AppText>
+      ) : null}
     </Section>
   );
 }

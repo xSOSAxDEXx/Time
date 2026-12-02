@@ -118,6 +118,17 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
 
+## Bills paid from savings (2 Dec 2026, owner request)
+
+- The owner pays bills from a savings account. Each bill (Settings →
+  Finance and bills) now has **Paid from**: Not from savings, or a savings
+  account (`Bill.from`, read by `readBills`). `accountsNow` takes those
+  bills off the account's estimated balance since its balance day (`paid`),
+  shown on the Savings screen and the Money tab's Savings card; the
+  statement marks the bill "paid from …". Left over is unchanged.
+- Removing an account clears `from` on its bills. Partner bills don't get
+  the choice.
+
 ## Pay rate history (2 Dec 2026, owner request)
 
 - The owner's rate changed twice this year. Settings → Pay now has

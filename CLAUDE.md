@@ -384,6 +384,11 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   checked, and $ per paycheck or % of take-home going in (`finance.savings`).
   Comes off take-home; each balance is estimated forward from pay logged
   since (spread evenly, no interest).
+- **Bills paid from savings** (owner request, 2 Dec 2026): each bill can be
+  **Paid from** a savings account (`Bill.from`), so that account's balance
+  goes down by the bill since the balance day (spread evenly), like the
+  real account. Left over doesn't change: the bill still comes out of pay.
+  Removing the account pays its bills from pay again.
 - **Spending** (owner's choice: card statement import and by hand; no card
   linking, which would need a bank-link service, an account and a server):
   a CSV statement from the card's website (`timecard/spending.ts`), or
