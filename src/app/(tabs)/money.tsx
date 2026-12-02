@@ -30,7 +30,7 @@ import {
   yearMoney,
   type MonthMoney,
 } from '@/timecard/money';
-import { formatMoney, showsPay } from '@/timecard/pay';
+import { formatMoney, ratesBetween, showsPay } from '@/timecard/pay';
 import { radius, space, useTheme, WIDE_BREAKPOINT } from '@/theme';
 
 /** A stable empty list, for settings saved before savings existed. */
@@ -260,7 +260,17 @@ export default function MoneyScreen() {
             driving={shownDriving}
             finance={finance}
             partner={partner}
-            hourlyRate={rule.hourlyRate ?? 0}
+            rates={ratesBetween(
+              rule,
+              view === 'Month' ? picked!.first : `${year}-01-01`,
+              view === 'Month'
+                ? picked!.last < today
+                  ? picked!.last
+                  : today
+                : `${year}-12-31` < today
+                  ? `${year}-12-31`
+                  : today,
+            )}
             reimbursement={shownDriving?.reimbursement ?? null}
             gasSet={!!driving.mpg && driving.gasPrice != null}
           />

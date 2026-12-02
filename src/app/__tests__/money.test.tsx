@@ -432,7 +432,7 @@ describe('Pay summary: importing pay statements', () => {
     );
     expect(
       await screen.findByText(
-        'Read 2 paychecks, Jan 4, 2030 to Jan 18, 2030, and saved the totals. Their net pay adds up to $2,649.90, which matches. Tap "Save and fill in my settings" to use the rates.',
+        'Read 2 paychecks, Jan 4, 2030 to Jan 18, 2030, and saved the totals. Their net pay adds up to $2,649.90, which matches. Your pay rate changed once: $20.00 until Jan 17, 2030, then $22.50. Tap "Save and fill in my settings" to use the rates.',
       ),
     ).toBeOnTheScreen();
     expect(useSettings.getState().finance.paySummary).toMatchObject({
@@ -445,12 +445,36 @@ describe('Pay summary: importing pay statements', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Save and fill in my settings' })),
     );
     expect(useSettings.getState().hourlyRate).toBe(22.5);
+    expect(useSettings.getState().earlierRates).toEqual([{ until: '2030-01-17', rate: 20 }]);
 
     files.__setNextPick('Name,Phone\nA,1');
     await act(async () =>
       fireEvent.press(screen.getByRole('button', { name: 'Import pay statements (CSV)' })),
     );
     expect(await screen.findByText(/doesn't look like a pay statements file/)).toBeOnTheScreen();
+  });
+});
+
+describe('Settings: earlier pay rates', () => {
+  it('pays the days before a raise at the rate paid then', async () => {
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: '+ Add an earlier rate' })),
+    );
+    // Starts as the rate now, up to yesterday.
+    expect(useSettings.getState().earlierRates).toEqual([{ until: '2030-01-10', rate: 20 }]);
+    const field = screen.getByLabelText('Pay rate until Jan 10, 2030, in dollars');
+    await act(async () => fireEvent.changeText(field, '18'));
+    await act(async () => fireEvent(field, 'blur'));
+    expect(useSettings.getState().earlierRates).toEqual([{ until: '2030-01-10', rate: 18 }]);
+
+    await act(async () => router.navigate('/money'));
+    // Mon–Thu (32 h) were all on or before Jan 10.
+    expect(
+      await screen.findByLabelText(
+        'Gross pay: $576.00, 32 hours paid at $18.00, then $20.00 an hour',
+      ),
+    ).toBeOnTheScreen();
   });
 });
 

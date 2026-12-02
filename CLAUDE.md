@@ -281,6 +281,11 @@ Owner-approved additions (formula review, 2 Nov 2026):
 - **Salary: pay up to the required hours a day** (owner request, 2 Dec
   2026; off by default): hours worked past the required hours aren't paid;
   paid time off counts toward them.
+- **Pay rate history** (owner request, 2 Dec 2026): the hourly rate is the
+  rate now; **Earlier pay rates** (`earlierRates`) are each paid up to and
+  including a day, so every estimate pays a day at the rate it was worked
+  (`rateOn` in `pay.ts`). Importing pay statements fills them in from the
+  Pay Rate column (each ends the day before the new rate's pay period).
 - Show estimated pay in the week footer, the All weeks list, and the chart
   range summary.
 - Always labelled **"Estimated pay"**, with a note that it's before taxes

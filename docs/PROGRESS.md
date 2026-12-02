@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 2 Dec 2026 (pay statements import, Settings chips fix)._
+_Last updated: 2 Dec 2026 (pay rate history)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,18 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## Pay rate history (2 Dec 2026, owner request)
+
+- The owner's rate changed twice this year. Settings → Pay now has
+  **Earlier pay rates** (`earlierRates`: a rate paid up to and including
+  a day); `rateOn` in `pay.ts` gives each day its rate, so the week
+  footer, All weeks, charts and the Money tab pay each day at the rate it
+  was worked. The Money tab's gross line lists the rates in the period.
+- Importing pay statements works the changes out from the Pay Rate column
+  (each old rate ends the day before the new rate's Period Start, else
+  its pay date) and "Save and fill in my settings" puts them in the list
+  (`mergeEarlierRates` keeps older ones).
 
 ## Pay statements import and Settings chips (2 Dec 2026, owner request)
 

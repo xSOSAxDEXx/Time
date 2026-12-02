@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { GeoPlace } from '@/geofence/engine';
 import { STANDARD_HOLIDAYS, type HolidayRule } from '@/timecard/holidays';
+import type { EarlierRate } from '@/timecard/pay';
 import type { Plan } from '@/timecard/plans';
 import { SPENDING_CATEGORIES } from '@/timecard/spending';
 import type { DateKey } from '@/timecard/types';
@@ -108,6 +109,8 @@ export type PaySummary = {
   afterTax: number;
   /** What the company put in your 401(k). Not part of your pay. */
   match: number;
+  /** Pay rates before the latest, from imported pay statements. */
+  earlierRates?: EarlierRate[];
 };
 
 /**
@@ -219,6 +222,11 @@ export type Settings = {
   reminderLeadMinutes: ReminderLead;
   /** Hourly rate for the pay estimate; null hides pay everywhere. */
   hourlyRate: number | null;
+  /**
+   * Rates paid before `hourlyRate` (owner request, 2 Dec 2026), each up to
+   * and including its day, so past pay is estimated at what was paid then.
+   */
+  earlierRates: EarlierRate[];
   overtime: OvertimeRule;
   /** Salary (owner request, 2 Dec 2026): pay at most the required hours each day. */
   salaryDailyCap: boolean;
@@ -278,6 +286,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderEnabled: true,
   reminderLeadMinutes: 0,
   hourlyRate: null,
+  earlierRates: [],
   overtime: DEFAULT_OVERTIME,
   salaryDailyCap: false,
   timeOffPay: { PTO: 1, Floating: 1, 'Company Holiday': 1, Unpaid: 0 },

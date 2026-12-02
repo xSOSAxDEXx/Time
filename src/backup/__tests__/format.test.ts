@@ -57,6 +57,7 @@ describe("Punch'd backups", () => {
           ],
         },
       ],
+      earlierRates: [{ until: '2030-01-05', rate: 24 }],
       finance: {
         paySchedule: 'weekly' as const,
         federalPct: 9.5,
@@ -229,6 +230,12 @@ describe("Punch'd backups", () => {
           matchUnit: 'percent',
           paySummary: { asOf: '2030-01-08', gross: 2000, federal: -5, medicare: 'lots' },
         },
+        earlierRates: [
+          { until: '2030-01-05', rate: 24 },
+          { until: 'soon', rate: 20 },
+          { until: '2029-12-01', rate: -3 },
+          { until: '2029-11-01', rate: 21 },
+        ],
         partner: {
           enabled: 'yes',
           takeHome: -5,
@@ -254,6 +261,11 @@ describe("Punch'd backups", () => {
     // Break times that aren't real times are dropped.
     expect(r.entries['2030-01-08'].breaks).toEqual([{ start: '11:30', end: '11:54' }]);
     expect(r.repairedDays).toBe(1);
+    // Bad earlier rates are left out; the rest are kept in date order.
+    expect(r.settings.earlierRates).toEqual([
+      { until: '2029-11-01', rate: 21 },
+      { until: '2030-01-05', rate: 24 },
+    ]);
     expect(r.settings.finance).toMatchObject({
       federalPct: 0,
       // Dollars per paycheck may be over 100; an unknown unit stays a %.

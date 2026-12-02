@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Finance, Partner, PaySchedule } from '@/store/settings';
 import { formatMiles, perPaycheck, type DrivingTotals, type Money } from '@/timecard/money';
-import { formatMoney } from '@/timecard/pay';
+import { formatMoney, formatRate } from '@/timecard/pay';
 import { radius, space, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -14,7 +14,8 @@ type Props = {
   driving: DrivingTotals | null;
   finance: Finance;
   partner: Partner;
-  hourlyRate: number;
+  /** The pay rates in the period, in order (more than one after a raise). */
+  rates: number[];
   /** Mileage reimbursement for the period, shown apart: it isn't counted. */
   reimbursement: number | null;
   /** Gas is set up (MPG and price). */
@@ -44,7 +45,7 @@ export function MoneyStatement({
   driving,
   finance,
   partner,
-  hourlyRate,
+  rates,
   reimbursement,
   gasSet,
 }: Props) {
@@ -148,7 +149,11 @@ export function MoneyStatement({
         label="Gross pay"
         amount={m.gross}
         note={[
-          `${hours(m.paidHours)} hours paid at ${formatMoney(hourlyRate)} an hour`,
+          `${hours(m.paidHours)} hours paid at ${
+            rates.length > 1
+              ? `${rates.map(formatRate).join(', then ')} an hour`
+              : `${formatRate(rates[0] ?? 0)} an hour`
+          }`,
           m.unpaidHours > 0.004 ? `${hours(m.unpaidHours)} hours past the salary cap not paid` : '',
         ]
           .filter(Boolean)

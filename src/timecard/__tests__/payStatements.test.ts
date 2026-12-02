@@ -30,6 +30,8 @@ describe('parsePayStatements', () => {
       otherPretax: 0,
       afterTax: 10,
       match: 136,
+      // The raise: $20 was paid up to the day before the paycheck at $22.50.
+      earlierRates: [{ until: '2030-01-17', rate: 20 }],
     });
     expect([r.paychecks, r.first, r.last, r.netPay, r.otherYears]).toEqual([
       2,
@@ -49,6 +51,25 @@ describe('parsePayStatements', () => {
     if (!r.ok) throw new Error(r.message);
     expect(r.summary).toMatchObject({ gross: 1000, medicare: 14.5, federal: 0, rate: 0 });
     expect([r.netPay, r.unreadable]).toEqual([null, 1]);
+  });
+
+  it('ends each earlier rate the day before the new pay period starts', () => {
+    const r = parsePayStatements(
+      [
+        'Pay Date,Period Start,Pay Rate,Gross Pay',
+        '2030-01-11,2029-12-30,20,1600',
+        '2030-01-18,2030-01-18,0,500', // a bonus check with no rate
+        '2030-01-25,2030-01-13,21,1680',
+        '2030-02-08,2030-01-27,21,1680',
+        '2030-02-22,2030-02-10,23.1234,1849.87',
+      ].join('\n'),
+    );
+    if (!r.ok) throw new Error(r.message);
+    expect(r.summary.rate).toBe(23.1234);
+    expect(r.summary.earlierRates).toEqual([
+      { until: '2030-01-12', rate: 20 },
+      { until: '2030-02-09', rate: 21 },
+    ]);
   });
 
   it('refuses files that are not pay statements', () => {

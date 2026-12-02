@@ -15,11 +15,11 @@ import { useToday } from '@/hooks/useToday';
 import { useSettings, type PaySummary } from '@/store/settings';
 import { formatShortDate, fromKey } from '@/timecard/dates';
 import { financeFromSummary, ratesFromSummary, summaryTotals } from '@/timecard/money';
-import { formatMoney } from '@/timecard/pay';
+import { formatMoney, formatRate, mergeEarlierRates } from '@/timecard/pay';
 import { parsePayStatements } from '@/timecard/payStatements';
 import { radius, space, useTheme } from '@/theme';
 
-type Field = Exclude<keyof PaySummary, 'asOf'>;
+type Field = Exclude<keyof PaySummary, 'asOf' | 'earlierRates'>;
 
 /** Each box, grouped as a pay summary lists them. */
 const GROUPS: { title: string; fields: [Field, string, string?][] }[] = [
@@ -73,6 +73,16 @@ const blank = (asOf: string): PaySummary => ({
   match: 0,
 });
 
+/** "Your pay rate changed twice: $20.00 until Jan 3, 2030, …, then $22.50." */
+function rateNote(s: PaySummary): string {
+  const earlier = s.earlierRates ?? [];
+  if (!earlier.length) return '';
+  const times =
+    earlier.length === 1 ? 'once' : earlier.length === 2 ? 'twice' : `${earlier.length} times`;
+  const list = earlier.map((e) => `${formatRate(e.rate)} until ${withYear(e.until)}`).join(', ');
+  return `Your pay rate changed ${times}: ${list}, then ${formatRate(s.rate)}.`;
+}
+
 const withYear = (key: string) => `${formatShortDate(key)}, ${fromKey(key).getFullYear()}`;
 
 /**
@@ -123,6 +133,7 @@ export default function PaySummaryScreen() {
           ? `Their net pay adds up to ${formatMoney(r.netPay)}, which matches.`
           : `Their net pay adds up to ${formatMoney(r.netPay)}, but the totals give ${formatMoney(take)}: a column may be missing.`
         : '',
+      rateNote(r.summary),
       r.otherYears ? `Left out ${r.otherYears} from an earlier year.` : '',
       r.unreadable
         ? `${r.unreadable} ${r.unreadable === 1 ? "row couldn't" : "rows couldn't"} be read.`
@@ -138,6 +149,14 @@ export default function PaySummaryScreen() {
       update({
         finance: financeFromSummary(finance, draft, newId),
         ...(rates.hourlyRate != null ? { hourlyRate: rates.hourlyRate } : {}),
+        ...(draft.earlierRates
+          ? {
+              earlierRates: mergeEarlierRates(
+                useSettings.getState().earlierRates ?? [],
+                draft.earlierRates,
+              ),
+            }
+          : {}),
       });
       setDone('Saved, and your rates in Settings are filled in.');
     } else {
@@ -213,8 +232,15 @@ export default function PaySummaryScreen() {
           ) : null}
           <AppText variant="label">Fills in Settings with</AppText>
           {rates.hourlyRate != null ? (
-            <Line label="Hourly rate" value={formatMoney(rates.hourlyRate)} />
+            <Line label="Hourly rate now" value={formatRate(rates.hourlyRate)} />
           ) : null}
+          {(draft.earlierRates ?? []).map((e) => (
+            <Line
+              key={e.until}
+              label={`Earlier rate, until ${withYear(e.until)}`}
+              value={formatRate(e.rate)}
+            />
+          ))}
           <Line label="Federal income tax" value={`${rates.federalPct}%`} />
           {rates.statePct ? <Line label="State income tax" value={`${rates.statePct}%`} /> : null}
           {rates.localPct ? <Line label="Local or city tax" value={`${rates.localPct}%`} /> : null}

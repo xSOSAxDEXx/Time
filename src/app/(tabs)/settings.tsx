@@ -6,6 +6,7 @@ import { AppText } from '@/components/AppText';
 import { BackupSection } from '@/components/BackupSection';
 import { CalendarSection } from '@/components/CalendarSection';
 import { DrivingSection } from '@/components/DrivingSection';
+import { EarlierRates } from '@/components/EarlierRates';
 import { FinanceSection } from '@/components/FinanceSection';
 import { PartnerSection } from '@/components/PartnerSection';
 import { Button } from '@/components/Button';
@@ -232,7 +233,7 @@ export default function SettingsScreen() {
             For an estimate of your pay before taxes. Not an official pay stub. Leave the rate blank
             to hide pay.
           </AppText>
-          <Labeled label="Hourly rate ($)">
+          <Labeled label="Hourly rate now ($)">
             <NumberField
               label="Hourly rate"
               unit="dollars"
@@ -241,6 +242,7 @@ export default function SettingsScreen() {
               onChange={(rate) => update({ hourlyRate: rate || null })}
             />
           </Labeled>
+          {s.hourlyRate ? <EarlierRates /> : null}
           <Labeled label="Overtime">
             <ChoiceChips
               label="Overtime"

@@ -1,6 +1,10 @@
 import {
   formatMoney,
+  formatRate,
+  mergeEarlierRates,
   payBreakdown,
+  rateOn,
+  ratesBetween,
   rangePay,
   showsPay,
   weekDayPays,
@@ -153,5 +157,63 @@ describe('salary: pay capped at the required hours a day', () => {
 
   it('pays every hour without the cap', () => {
     expect(weekPay(week, '2030-01-07', { ...capRule, dailyCapHours: null }).total).toBe(520);
+  });
+});
+
+describe('pay rate history', () => {
+  const raised = rule({
+    hourlyRate: 24,
+    earlierRates: [
+      { until: '2030-01-08', rate: 22 },
+      { until: '2029-12-31', rate: 20 },
+    ],
+  });
+
+  it('pays each day at the rate it was worked', () => {
+    expect(rateOn(raised, '2029-06-01')).toBe(20);
+    expect(rateOn(raised, '2029-12-31')).toBe(20);
+    expect(rateOn(raised, '2030-01-01')).toBe(22);
+    expect(rateOn(raised, '2030-01-08')).toBe(22);
+    expect(rateOn(raised, '2030-01-09')).toBe(24);
+    expect(rateOn(rule(), '2030-01-09')).toBe(20);
+  });
+
+  it('a week with a raise in it: earlier days at the old rate, overtime at the rate that day', () => {
+    // Mon and Tue (18 h) at $22, then 22 h at $24 to reach 40; the 7 h past it
+    // (5 on Friday, 2 on Saturday) are overtime at $24.
+    const p = weekPay(busyWeek, MON, raised);
+    expect(p.regularPay).toBe(18 * 22 + 22 * 24);
+    expect(p.overtimePay).toBe(7 * 24 * 1.5);
+    expect(p.total).toBe(18 * 22 + 22 * 24 + 7 * 36);
+  });
+
+  it('lists the rates in a range, in order', () => {
+    expect(ratesBetween(raised, '2029-12-01', '2030-01-31')).toEqual([20, 22, 24]);
+    expect(ratesBetween(raised, '2030-01-09', '2030-01-31')).toEqual([24]);
+    expect(ratesBetween(raised, '2030-01-01', '2030-01-08')).toEqual([22]);
+  });
+
+  it('puts imported rates in the list, keeping older ones', () => {
+    expect(
+      mergeEarlierRates(
+        [
+          { until: '2029-06-30', rate: 18 },
+          { until: '2030-02-01', rate: 99 },
+        ],
+        [{ until: '2030-01-08', rate: 22 }],
+      ),
+    ).toEqual([
+      { until: '2029-06-30', rate: 18 },
+      { until: '2030-01-08', rate: 22 },
+    ]);
+    expect(mergeEarlierRates([{ until: '2029-06-30', rate: 18 }], [])).toHaveLength(1);
+  });
+
+  it('shows a rate with its cents, or more when it has them', () => {
+    expect([formatRate(46.5), formatRate(50.8628), formatRate(44.67551)]).toEqual([
+      '$46.50',
+      '$50.8628',
+      '$44.6755',
+    ]);
   });
 });

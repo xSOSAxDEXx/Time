@@ -34,6 +34,7 @@ import {
 import { MAX_BREAKS } from '@/timecard/breaks';
 import { isClockTime, isDateKey, toKey } from '@/timecard/dates';
 import type { HolidayRule } from '@/timecard/holidays';
+import type { EarlierRate } from '@/timecard/pay';
 import { MAX_PLANS, type Plan } from '@/timecard/plans';
 import { MAX_PURCHASES, type Purchase } from '@/timecard/spending';
 import {
@@ -370,6 +371,17 @@ export function readPurchases(v: unknown): Purchase[] {
     : [];
 }
 
+/** Earlier pay rates; bad ones are left out, one per day, in date order. */
+function readEarlierRates(v: unknown): EarlierRate[] {
+  if (!Array.isArray(v)) return [];
+  const byDay = new Map<string, EarlierRate>();
+  for (const r of v.slice(0, MAX_LIST)) {
+    if (isObject(r) && isDateKey(r.until) && inRange(r.rate, 0, 100_000) && r.rate > 0)
+      byDay.set(r.until, { until: r.until, rate: r.rate });
+  }
+  return [...byDay.values()].sort((a, b) => (a.until < b.until ? -1 : 1));
+}
+
 const PAY_SUMMARY_FIELDS = [
   'gross',
   'hours',
@@ -393,6 +405,8 @@ function readPaySummary(v: unknown): PaySummary | null {
   if (!gross) return null;
   const out = { asOf: v.asOf } as PaySummary;
   for (const k of PAY_SUMMARY_FIELDS) out[k] = money(v[k]) ?? 0;
+  const rates = readEarlierRates(v.earlierRates);
+  if (rates.length) out.earlierRates = rates;
   return out;
 }
 
@@ -565,6 +579,7 @@ const SETTING_READERS: { [K in keyof Settings]: (v: unknown) => Settings[K] | nu
   reminderEnabled: (v) => (typeof v === 'boolean' ? v : null),
   reminderLeadMinutes: (v) => (v === 0 || v === 5 || v === 10 || v === 15 ? v : null),
   hourlyRate: (v) => (v === null ? null : inRange(v, 0, 100_000) ? v : null),
+  earlierRates: (v) => (Array.isArray(v) ? readEarlierRates(v) : null),
   overtime: readOvertime,
   salaryDailyCap: (v) => (typeof v === 'boolean' ? v : null),
   timeOffPay: (v) => {
