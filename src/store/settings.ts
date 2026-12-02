@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { GeoPlace } from '@/geofence/engine';
 import { STANDARD_HOLIDAYS, type HolidayRule } from '@/timecard/holidays';
+import type { Plan } from '@/timecard/plans';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
 
@@ -186,6 +187,13 @@ export type Settings = {
    */
   weeklySummaryEnabled: boolean;
   weeklySummaryEmail: string;
+  /** Reminders for work tasks and planned time off (owner request, 2 Dec 2026). */
+  plans: Plan[];
+  /**
+   * The phone calendar reminders and time off are added to (Android), by
+   * id; '' to not add them. Upcoming events are read from every calendar.
+   */
+  calendarId: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -213,6 +221,8 @@ export const DEFAULT_SETTINGS: Settings = {
   partner: DEFAULT_PARTNER,
   weeklySummaryEnabled: false,
   weeklySummaryEmail: '',
+  plans: [],
+  calendarId: '',
 };
 
 type SettingsState = Settings & {

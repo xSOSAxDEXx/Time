@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View, type ScrollViewInstance } from '
 
 import { AppText } from '@/components/AppText';
 import { BackupSection } from '@/components/BackupSection';
+import { CalendarSection } from '@/components/CalendarSection';
 import { DrivingSection } from '@/components/DrivingSection';
 import { FinanceSection } from '@/components/FinanceSection';
 import { PartnerSection } from '@/components/PartnerSection';
@@ -48,6 +49,7 @@ const JUMPS: [string, string][] = [
   ['Work day', 'Work day'],
   ['Reminder', 'Clock-out reminder'],
   ['Summary email', 'Weekly summary email'],
+  ['Calendar', 'Reminders and calendar'],
   ['Arrive & leave', 'Arrive and leave'],
   ['Holidays', 'Company holidays'],
   ['Pay', 'Pay'],
@@ -172,6 +174,7 @@ export default function SettingsScreen() {
 
         <ReminderSection />
         <SummarySection />
+        <CalendarSection />
         <GeoSection />
 
         <Section title="Company holidays">

@@ -83,6 +83,64 @@ jest.mock('expo-sharing', () => {
   };
 });
 
+// expo-calendar (legacy API): tests set `__state.access`, `__state.calendars`
+// and `__state.events`, and read `__state.events` after adding or removing.
+jest.mock('expo-calendar/legacy', () => {
+  type MockEvent = {
+    id: string;
+    calendarId: string;
+    title: string;
+    startDate: Date;
+    endDate: Date;
+    allDay: boolean;
+  };
+  const state = {
+    access: 'undetermined' as string,
+    askAnswer: 'granted' as string,
+    calendars: [] as {
+      id: string;
+      title: string;
+      allowsModifications: boolean;
+      source: { name: string };
+    }[],
+    events: [] as MockEvent[],
+    nextId: 1,
+  };
+  const result = () => ({
+    granted: state.access === 'granted',
+    canAskAgain: state.access !== 'denied',
+    status: state.access,
+  });
+  return {
+    __state: state,
+    EntityTypes: { EVENT: 'event', REMINDER: 'reminder' },
+    getCalendarPermissionsAsync: async () => result(),
+    requestCalendarPermissionsAsync: async () => {
+      if (state.access === 'undetermined') state.access = state.askAnswer;
+      return result();
+    },
+    getCalendarsAsync: async () => state.calendars,
+    getEventsAsync: async (ids: string[], from: Date, to: Date) =>
+      state.events.filter(
+        (e) => ids.includes(e.calendarId) && e.endDate > from && e.startDate < to,
+      ),
+    createEventAsync: async (calendarId: string, details: Omit<MockEvent, 'id' | 'calendarId'>) => {
+      const id = `ev-${state.nextId++}`;
+      state.events.push({ ...details, id, calendarId });
+      return id;
+    },
+    updateEventAsync: async (id: string, details: Partial<MockEvent>) => {
+      const e = state.events.find((x) => x.id === id);
+      if (!e) throw new Error('No such event');
+      Object.assign(e, details);
+      return id;
+    },
+    deleteEventAsync: async (id: string) => {
+      state.events = state.events.filter((e) => e.id !== id);
+    },
+  };
+});
+
 // expo-mail-composer: records each email opened. `__composed` holds the options.
 jest.mock('expo-mail-composer', () => {
   const composed: unknown[] = [];
@@ -128,6 +186,8 @@ jest.mock('expo-notifications', () => {
       state.permission = state.askAnswer;
       return result(state.permission);
     },
+    getAllScheduledNotificationsAsync: async () =>
+      [...scheduled.entries()].map(([identifier, r]) => ({ ...r, identifier })),
     cancelScheduledNotificationAsync: async (id: string) => {
       scheduled.delete(id);
     },

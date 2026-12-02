@@ -176,6 +176,41 @@ describe("Punch'd backups", () => {
     });
   });
 
+  it('reads reminders and planned time off, dropping what it can’t read', () => {
+    const backup = buildBackup(DEFAULT_SETTINGS, {}, new Date(2030, 0, 9));
+    const raw = {
+      ...backup,
+      settings: {
+        ...backup.settings,
+        plans: [
+          { id: 'plan-1', kind: 'task', title: 'Safety training', date: '2030-01-09', time: '9am' },
+          {
+            id: 'plan-2',
+            kind: 'timeOff',
+            title: '',
+            date: '2030-01-10',
+            endDate: '2030-01-01',
+            timeOffType: 'PTO',
+            hours: 99,
+          },
+          { id: 'plan-3', kind: 'party', date: '2030-01-10' },
+          { kind: 'task', date: '2030-01-10' },
+        ],
+      },
+    };
+    expect(parsed(JSON.stringify(raw)).settings.plans).toEqual([
+      { id: 'plan-1', kind: 'task', title: 'Safety training', date: '2030-01-09', time: '' },
+      {
+        id: 'plan-2',
+        kind: 'timeOff',
+        title: '',
+        date: '2030-01-10',
+        endDate: '2030-01-10',
+        timeOffType: 'PTO',
+      },
+    ]);
+  });
+
   it('names the file by the local date', () => {
     expect(backupFileName(new Date(2030, 0, 9, 23, 30))).toBe('punchd-backup-2030-01-09.json');
   });

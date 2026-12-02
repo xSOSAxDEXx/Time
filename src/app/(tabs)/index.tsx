@@ -3,6 +3,7 @@ import { Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-na
 
 import { AppText } from '@/components/AppText';
 import { ClockButtons } from '@/components/ClockButtons';
+import { ComingUp } from '@/components/ComingUp';
 import { DayRow } from '@/components/DayRow';
 import { GeoPrompts } from '@/components/GeoPrompts';
 import { ReminderBanner } from '@/components/ReminderBanner';
@@ -69,6 +70,7 @@ export default function WeekScreen() {
         <>
           <GeoPrompts />
           <ReminderBanner />
+          <ComingUp today={today} place="top" />
           <WeekNav monday={monday} today={today} onChange={setMonday} />
           {wide ? (
             <WeekTable
@@ -101,6 +103,7 @@ export default function WeekScreen() {
             stats={weekStats(entries, monday)}
             pay={showsPay(payRule) ? weekPay(entries, monday, payRule) : null}
           />
+          <ComingUp today={today} place="bottom" />
         </>
       ) : null}
     </Screen>

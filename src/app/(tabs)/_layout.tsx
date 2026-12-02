@@ -3,6 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CalendarIcon, ChartIcon, DollarIcon, ListIcon, SlidersIcon } from '@/components/icons';
 import { useGeofencing } from '@/geofence/useGeofencing';
+import { usePlanReminders } from '@/notifications/usePlanReminders';
 import { useClockOutReminder } from '@/notifications/useReminder';
 import { useWeeklySummary } from '@/notifications/useWeeklySummary';
 import { MIN_TAP, space, useTheme } from '@/theme';
@@ -15,6 +16,8 @@ export default function TabsLayout() {
   useGeofencing();
   // The weekly summary email's Friday notification.
   useWeeklySummary();
+  // Reminders for work tasks and planned time off.
+  usePlanReminders();
   const { colors } = useTheme();
   return (
     <Tabs

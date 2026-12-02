@@ -32,6 +32,7 @@ import {
 import { MAX_BREAKS } from '@/timecard/breaks';
 import { isClockTime, isDateKey, toKey } from '@/timecard/dates';
 import type { HolidayRule } from '@/timecard/holidays';
+import { MAX_PLANS, type Plan } from '@/timecard/plans';
 import {
   isEmptyEntry,
   type BreakTime,
@@ -442,6 +443,32 @@ export function readPlaces(v: unknown): GeoPlace[] | null {
     : null;
 }
 
+/** A reminder or planned time off; anything that can't be read is left out. */
+function readPlan(v: unknown): Plan | null {
+  if (!isObject(v) || !isString(v.id) || !v.id || !isDateKey(v.date)) return null;
+  const base = {
+    id: v.id.slice(0, MAX_TEXT),
+    title: isString(v.title) ? v.title.slice(0, MAX_TEXT) : '',
+    date: v.date,
+    ...(isString(v.calendarEventId) && v.calendarEventId
+      ? { calendarEventId: v.calendarEventId.slice(0, MAX_TEXT) }
+      : {}),
+  };
+  if (v.kind === 'task') {
+    return { ...base, kind: 'task', time: isClockTime(v.time) ? v.time : '' };
+  }
+  if (v.kind === 'timeOff') {
+    return {
+      ...base,
+      kind: 'timeOff',
+      endDate: isDateKey(v.endDate) && v.endDate >= v.date ? v.endDate : v.date,
+      timeOffType: isString(v.timeOffType) ? v.timeOffType.slice(0, MAX_TEXT) : '',
+      ...(inRange(v.hours, 0.25, 24) ? { hours: v.hours } : {}),
+    };
+  }
+  return null;
+}
+
 /** Each setting's check: the value to keep, or null when it can't be read. */
 const SETTING_READERS: { [K in keyof Settings]: (v: unknown) => Settings[K] | null } = {
   name: (v) => (isString(v) ? v.slice(0, MAX_TEXT) : null),
@@ -481,6 +508,14 @@ const SETTING_READERS: { [K in keyof Settings]: (v: unknown) => Settings[K] | nu
   partner: readPartner,
   weeklySummaryEnabled: (v) => (typeof v === 'boolean' ? v : null),
   weeklySummaryEmail: (v) => (isString(v) ? v.trim().slice(0, MAX_TEXT) : null),
+  plans: (v) =>
+    Array.isArray(v)
+      ? v
+          .slice(0, MAX_PLANS)
+          .map(readPlan)
+          .filter((p): p is Plan => p != null)
+      : null,
+  calendarId: (v) => (isString(v) ? v.slice(0, MAX_TEXT) : null),
 };
 
 function readClockedSettings(raw: unknown): { settings: Partial<Settings>; skipped: number } {

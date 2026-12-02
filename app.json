@@ -66,6 +66,12 @@
           "image": "./assets/brand/splash-icon.png",
           "imageWidth": 200
         }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Punch'd reads your calendar to turn events into reminders or time off, and adds the ones you choose."
+        }
       ]
     ],
     "experiments": {

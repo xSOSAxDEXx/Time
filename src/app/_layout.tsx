@@ -41,6 +41,9 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="holidays" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plans" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plan/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="calendar" options={{ presentation: 'modal' }} />
       </Stack>
     </ThemeProvider>
   );
