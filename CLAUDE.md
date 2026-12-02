@@ -106,6 +106,8 @@ Mirror Luna's stack, config and conventions wherever they apply:
   dependency, only on native; see 3.8)
 - **Location:** `expo-location` + `expo-task-manager` for arrive and leave
   (Android only; see 3.11)
+- **Calendar:** `expo-calendar` (legacy API) for reminders and time off
+  from and to the phone's calendars (Android only; see 3.15)
 - **Lint/format/test:** ESLint (Expo config) + Prettier, Jest (`jest-expo`) +
   React Native Testing Library, `npm run check` before every commit
 - **CI:** the same two GitHub Actions workflows as Luna:
@@ -138,6 +140,10 @@ Fields for each date:
 - Big **Clock in now** / **Clock out now** buttons for today. If a time is
   already set, ask before replacing it.
 - Every field can also be edited by hand for any date.
+- **Fewer taps** (owner request, 2 Dec 2026): picking a time off type fills
+  the rest of the day (`timecard/timeOff.ts`), with Full day / Half day
+  chips; removing the type removes the hours. The comment saves as you
+  type. The day editor is grouped: Shift, Time off, Comment, Where.
 - **Break times** (owner request, 4 Nov 2026): a day can list when each
   break was (11:30 AM – 11:54 AM). Adding one adds its length to Break;
   removing it takes it off. Arrive and leave logs the time away this way.
@@ -224,6 +230,9 @@ Owner-approved additions (formula review, 2 Nov 2026):
 - Company holidays (3.10)
 - Theme: match system (default) / light / dark
 - Clock-out reminder settings (3.8) and pay settings (3.9)
+- Grouped (owner request, 2 Dec 2026: easier to move through): a row of
+  chips at the top shows All, Work, Reminders, Money or App; showing all,
+  each group has a heading.
 
 ### 3.7 Data, backup and export
 
@@ -403,6 +412,28 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   page can't notify when closed), the button opens a `mailto:` email.
 - Uses `expo-mail-composer`.
 
+### 3.15 Reminders, planned time off and the calendar (owner request, 2 Dec 2026)
+
+- **Work task** reminders: a title, a day and an optional time; reminded at
+  that time, or 8 AM with none.
+- **Planned time off** (owner's choice: "fill it in and remind me"): a
+  type, first and last day, hours a day (default required hours). Filled
+  into the time card like a company holiday on each work day it covers
+  (Mon–Fri, not counted company holidays), only on days with nothing
+  logged, and reminded the work day before at 3 PM. Removing or moving it
+  clears the days still exactly as it left them.
+- Week screen: "Coming up" for the next 7 days; a list screen and editor
+  (`plans`, `plan/[id]`). Plans live in Settings (`plans`), so they're in
+  backups.
+- **Calendar both ways** (owner's choice: through the phone's calendar, no
+  account; Android only): "Add from my calendar" lists the next 60 days of
+  events from every calendar on the phone (Google and Outlook accounts
+  signed in on it) to turn one into a reminder or time off; reminders and
+  time off can be added to a calendar chosen in Settings (`calendarId`),
+  updated and removed with them.
+- Web and iPhone: no notifications with the page closed and no calendar;
+  the "Coming up" card is the reminder.
+
 ## 4. Design
 
 A clean, calm work tool. It should feel quick and trustworthy, like the
@@ -443,6 +474,8 @@ src/store/          # entries + settings (Zustand + AsyncStorage)
 src/backup/         # backup format, export, restore
 src/notifications/  # clock-out reminder (native + web)
 src/geofence/       # arrive and leave: prompts, background task (Android)
+src/calendar/       # the phone's calendar: event ↔ plan conversion, read/write (Android)
+src/plans/          # saving reminders and planned time off (fill, calendar)
 src/theme/          # colours, typography, spacing
 src/pwa/            # service worker registration
 assets/brand/       # logo artwork + generated icons

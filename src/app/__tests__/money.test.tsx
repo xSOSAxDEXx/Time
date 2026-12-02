@@ -58,7 +58,7 @@ describe('Money tab', () => {
     await renderRouter(routes, { initialUrl: '/money' });
     // Taxes: 10% federal ($64) + 7.65% Social Security and Medicare ($48.96).
     expect(screen.getAllByLabelText('Gross pay: $640')).toHaveLength(2);
-    expect(screen.getAllByLabelText('Take-home: $527: Taxes $113 · deductions $0')).toHaveLength(2);
+    expect(screen.getAllByLabelText('Take-home: $527: Taxes $113')).toHaveLength(2);
     // Rent for Jan 7–11 (5 of 31 days) is $161.29; gas for 20 mi is $2.56.
     expect(screen.getAllByLabelText('Left over: $363: Bills $161 · gas $3')).toHaveLength(2);
     expect(screen.getByLabelText('Miles this month: 20 mi: 1 drive')).toBeOnTheScreen();

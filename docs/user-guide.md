@@ -66,21 +66,24 @@ it again: the first visit after an update can still show the old copy.
 
 ## 2. Set it up (10 minutes, once)
 
-Open **Settings**. Everything is optional except what you want to use.
+Open **Settings**. Everything is optional except what you want to use. The
+row at the top (**All**, **Work**, **Reminders**, **Money**, **App**) shows
+just one group of settings at a time.
 
-| Section                | What to set                                                                                                                                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **About you**          | Name, badge number and primary location (shown on the Week screen).                                                                                                                                       |
-| **Work day**           | **Required hours per day** (8 unless yours differs). **Usual break** in minutes, and **Usual break starts at** (12:00 PM unless changed).                                                                 |
-| **Lists**              | Your **Locations** and **time off types** (PTO, Floating, ...). Tap a name to remove it; type a new one to add it.                                                                                        |
-| **Company holidays**   | Your company's holidays. They repeat every year, so you set them once.                                                                                                                                    |
-| **Pay**                | Your **hourly rate**, overtime rule, and how each time off type is paid. **Salary: pay up to 8 hours a day** stops paying past your required hours each day. Leave the rate blank to hide pay everywhere. |
-| **Clock-out reminder** | On by default: a notification when you reach min clock out, optionally a few minutes early.                                                                                                               |
-| **Arrive and leave**   | Android only. See [section 5](#5-arrive-and-leave-android).                                                                                                                                               |
-| **Finance and bills**  | Taxes, paycheck deductions and bills, for the Money tab. See [section 7](#7-money).                                                                                                                       |
-| **Spouse or partner**  | Their take-home pay and bills, if you want "left over" for the two of you.                                                                                                                                |
-| **Driving**            | MPG, gas price, mileage reimbursement rate, daily commute, and miles between places.                                                                                                                      |
-| **Backup and export**  | Back up, restore, and export a spreadsheet.                                                                                                                                                               |
+| Section                    | What to set                                                                                                                                                                                               |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **About you**              | Name, badge number and primary location (shown on the Week screen).                                                                                                                                       |
+| **Work day**               | **Required hours per day** (8 unless yours differs). **Usual break** in minutes, and **Usual break starts at** (12:00 PM unless changed).                                                                 |
+| **Lists**                  | Your **Locations** and **time off types** (PTO, Floating, ...). Tap a name to remove it; type a new one to add it.                                                                                        |
+| **Company holidays**       | Your company's holidays. They repeat every year, so you set them once.                                                                                                                                    |
+| **Pay**                    | Your **hourly rate**, overtime rule, and how each time off type is paid. **Salary: pay up to 8 hours a day** stops paying past your required hours each day. Leave the rate blank to hide pay everywhere. |
+| **Clock-out reminder**     | On by default: a notification when you reach min clock out, optionally a few minutes early.                                                                                                               |
+| **Reminders and calendar** | Your reminders and planned time off, and (Android) the calendar to add them to. See [Reminders and time off](#reminders-and-time-off).                                                                    |
+| **Arrive and leave**       | Android only. See [section 5](#5-arrive-and-leave-android).                                                                                                                                               |
+| **Finance and bills**      | Taxes, paycheck deductions and bills, for the Money tab. See [section 7](#7-money).                                                                                                                       |
+| **Spouse or partner**      | Their take-home pay and bills, if you want "left over" for the two of you.                                                                                                                                |
+| **Driving**                | MPG, gas price, mileage reimbursement rate, daily commute, and miles between places.                                                                                                                      |
+| **Backup and export**      | Back up, restore, and export a spreadsheet.                                                                                                                                                               |
 
 ---
 
@@ -99,9 +102,15 @@ Open **Settings**. Everything is optional except what you want to use.
 
 ### Editing a day
 
-Tap a day to open it. You can change everything: start and end, break,
-remote hours, time off and its type, travel, location, drives and a comment.
-Use **‹** and **›** at the top to move day by day.
+Tap a day to open it. It's in four parts: **Shift** (start, end, break,
+remote, break times), **Time off**, **Comment** and **Where** (location,
+travel, drives). Use **‹** and **›** at the top to move day by day.
+
+- **Time off:** tap a type (PTO, Floating, ...) and the rest of the day is
+  filled in: a full day if nothing else is logged, or what's left after a
+  short shift. **Full day** and **Half day** change the hours in one tap, or
+  type them under **Hours off**. Tap the type again to remove the time off.
+- **Comment:** saves as you type. You don't need to tap anywhere else first.
 
 - **Overnight shifts:** an end time earlier than the start counts as the
   next morning. The shift counts on the day it started.
@@ -130,6 +139,31 @@ When you clock in, Punch'd schedules a notification for your min clock out
 remote or time off, and it's cancelled when you clock out. On Android it
 works with the app closed. On the web it only works while the page is
 open, and also shows as a banner on the Week screen.
+
+### Reminders and time off
+
+Tap **Add a reminder or time off** at the bottom of the Week screen (or
+Settings → Reminders and calendar).
+
+- **Work task:** a training, a deadline, a badge renewal. Pick the day and,
+  if you like, a time. The reminder comes at that time, or at 8 AM with no
+  time.
+- **Time off:** pick the type, the first and last day, and the hours a day
+  (your required hours unless you change it). Punch'd fills it into your
+  time card on each work day (not weekends or company holidays), and reminds
+  you the work day before at 3 PM. Days that already have something logged
+  are left as they are. Removing it takes the time off back off.
+- What's coming up in the next week shows at the top of the Week screen.
+  Tap one to change or remove it.
+- **Your Google or Outlook calendar (Android):** Punch'd uses the calendars
+  on your phone, so any Google or Outlook account signed in on the phone
+  works. There's nothing to sign in to in Punch'd.
+  - **Add from my calendar** lists the next 60 days of events. Tap
+    **Remind me** or **Time off** on one, check it, and Save.
+  - To add your reminders and time off to a calendar, pick it in Settings →
+    Reminders and calendar. Each reminder then has **Add to my calendar**.
+- **Web and iPhone:** reminders show on the Week screen while the app is
+  open (a closed page can't notify), and there's no calendar link.
 
 ### Weekly summary email
 
@@ -257,9 +291,10 @@ out?" and come back, it offers to undo the clock out.
   target, today's min clock out, and hours logged this year. **All weeks**
   lists every week; tap one to open it.
 - **Charts:** hours per day (on site, remote and time off) and hours per
-  week, each with a dashed line at your target. Pick a range (this week,
-  last 4 weeks, this month, custom, ...). Tap or hover a column for its
-  breakdown.
+  week, each with a dashed line at your target. Pick a range from the row
+  at the top (slide it for more: this week, last 4 weeks, this month, ...);
+  **Custom** lets you pick the from and to dates. Tap or hover a column for
+  its breakdown.
 
 ---
 

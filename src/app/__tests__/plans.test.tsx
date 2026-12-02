@@ -125,7 +125,7 @@ describe('the phone calendar (Android)', () => {
   beforeEach(() => {
     jest.replaceProperty(Platform, 'OS', 'android');
     calendar.__state.calendars = [
-      { id: 'cal-1', title: 'Work', allowsModifications: true, source: { name: 'Work account' } },
+      { id: 'cal-1', title: 'Team', allowsModifications: true, source: { name: 'Work account' } },
       { id: 'cal-2', title: 'Holidays', allowsModifications: false, source: { name: 'Google' } },
     ];
   });
@@ -145,7 +145,7 @@ describe('the phone calendar (Android)', () => {
     ];
     await renderRouter(routes, { initialUrl: '/calendar' });
     expect(await screen.findByText('Vacation')).toBeOnTheScreen();
-    expect(screen.getByText('Mon, Jan 21 – Tue, Jan 22 · All day · Work')).toBeOnTheScreen();
+    expect(screen.getByText('Mon, Jan 21 – Tue, Jan 22 · All day · Team')).toBeOnTheScreen();
     await press('Log Vacation as time off');
     await press('Save');
     expect(await screen.findByText('Saved. Time off filled in on 2 days.')).toBeOnTheScreen();
@@ -157,9 +157,9 @@ describe('the phone calendar (Android)', () => {
   it('Settings: allowing access lists the calendars that can be added to', async () => {
     await renderRouter(routes, { initialUrl: '/settings' });
     await press('Allow calendar access');
-    expect(await screen.findByRole('radio', { name: 'Work' })).toBeOnTheScreen();
+    expect(await screen.findByRole('radio', { name: 'Team' })).toBeOnTheScreen();
     expect(screen.queryByRole('radio', { name: 'Holidays' })).toBeNull();
-    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Work' })));
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Team' })));
     expect(useSettings.getState().calendarId).toBe('cal-1');
   });
 });

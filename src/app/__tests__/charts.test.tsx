@@ -103,6 +103,9 @@ describe('charts', () => {
   it('picks custom dates', async () => {
     const picker = jest.requireMock('@react-native-community/datetimepicker');
     await open();
+    // The dates are only picked for a custom range.
+    expect(screen.queryByLabelText('From date')).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Custom' })));
     await act(async () => fireEvent.press(screen.getByLabelText('From date')));
     await act(async () => picker.__pick(new Date(2030, 0, 14)));
     expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked();

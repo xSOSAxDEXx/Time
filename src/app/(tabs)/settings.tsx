@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useCallback, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { BackupSection } from '@/components/BackupSection';
@@ -16,7 +16,7 @@ import { NumberField } from '@/components/NumberField';
 import { ReminderSection } from '@/components/ReminderSection';
 import { Screen } from '@/components/Screen';
 import { SummarySection } from '@/components/SummarySection';
-import { Labeled, Section, SectionPositions } from '@/components/Section';
+import { Labeled, Section } from '@/components/Section';
 import { SwitchRow } from '@/components/SwitchRow';
 import { TextField } from '@/components/TextField';
 import { TimeField } from '@/components/TimeField';
@@ -26,7 +26,7 @@ import { formatBreak, usualBreakTime } from '@/timecard/breaks';
 import { addDays, formatShortDate } from '@/timecard/dates';
 import { revisionDetails } from '@/revision';
 import { holidaysBetween } from '@/timecard/holidays';
-import { MIN_TAP, radius, space, useTheme } from '@/theme';
+import { space } from '@/theme';
 
 const THEMES: [ThemeChoice, string][] = [
   ['system', 'Match phone'],
@@ -43,22 +43,41 @@ const PAY_RATES: [number, string][] = [
 
 const OVERTIME = ['None', '1.5× over 40 h a week', 'Custom'];
 
-/** Short link names and the section titles they go to, in screen order. */
-const JUMPS: [string, string][] = [
-  ['You', 'About you'],
-  ['Work day', 'Work day'],
-  ['Reminder', 'Clock-out reminder'],
-  ['Summary email', 'Weekly summary email'],
-  ['Calendar', 'Reminders and calendar'],
-  ['Arrive & leave', 'Arrive and leave'],
-  ['Holidays', 'Company holidays'],
-  ['Pay', 'Pay'],
-  ['Finance', 'Finance and bills'],
-  ['Driving', 'Driving'],
-  ['Lists', 'Lists'],
-  ['Theme', 'Look'],
-  ['Backup', 'Backup and export'],
+type GroupId = 'all' | 'work' | 'reminders' | 'money' | 'app';
+
+/** The groups Settings can be narrowed to (owner request, 2 Dec 2026: easier to move through). */
+const GROUPS: [GroupId, string][] = [
+  ['all', 'All'],
+  ['work', 'Work'],
+  ['reminders', 'Reminders'],
+  ['money', 'Money'],
+  ['app', 'App'],
 ];
+
+/** A group of sections: a heading when showing all, hidden when another group is picked. */
+function Group({
+  id,
+  title,
+  shown,
+  children,
+}: {
+  id: GroupId;
+  title: string;
+  shown: GroupId;
+  children: ReactNode;
+}) {
+  if (shown !== 'all' && shown !== id) return null;
+  return (
+    <View style={styles.group}>
+      {shown === 'all' ? (
+        <AppText variant="label" tone="muted" accessibilityRole="header" style={styles.groupTitle}>
+          {title.toUpperCase()}
+        </AppText>
+      ) : null}
+      {children}
+    </View>
+  );
+}
 
 export default function SettingsScreen() {
   const s = useSettings();
@@ -74,14 +93,11 @@ export default function SettingsScreen() {
         : 'Custom';
   const weekly = s.overtime.kind === 'weekly' ? s.overtime : DEFAULT_OVERTIME;
 
-  // "Jump to" links: each section reports where it is; a tap scrolls there.
-  const { colors } = useTheme();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const positions = useRef(new Map<string, number>());
-  const report = useCallback((title: string, y: number) => positions.current.set(title, y), []);
-  const jump = (title: string) => {
-    const y = positions.current.get(title);
-    if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - space.sm), animated: false });
+  const [group, setGroup] = useState<GroupId>('all');
+  const pick = (label: string) => {
+    setGroup(GROUPS.find(([, l]) => l === label)?.[0] ?? 'all');
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
 
   return (
@@ -89,25 +105,20 @@ export default function SettingsScreen() {
       <AppText variant="display" accessibilityRole="header">
         Settings
       </AppText>
-      <View style={styles.jump} accessibilityRole="toolbar" accessibilityLabel="Jump to a section">
-        {JUMPS.map(([label, title]) => (
-          <Pressable
-            key={title}
-            accessibilityRole="button"
-            accessibilityLabel={`Jump to ${title}`}
-            onPress={() => jump(title)}
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              styles.pill,
-              { borderColor: colors.border, backgroundColor: colors.surface },
-              (pressed || hovered) && { backgroundColor: colors.surfaceSoft },
-            ]}>
-            <AppText variant="label" tone="accent">
-              {label}
-            </AppText>
-          </Pressable>
-        ))}
-      </View>
-      <SectionPositions.Provider value={report}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.groups}>
+        <ChoiceChips
+          label="Show settings for"
+          clearable={false}
+          nowrap
+          options={GROUPS.map(([, l]) => l)}
+          value={GROUPS.find(([g]) => g === group)![1]}
+          onChange={pick}
+        />
+      </ScrollView>
+      <Group id="work" title="Your work" shown={group}>
         <Section title="About you">
           <AppText variant="caption" tone="muted">
             All optional. Shown at the top of the Week screen and kept on this device only.
@@ -172,11 +183,6 @@ export default function SettingsScreen() {
           ) : null}
         </Section>
 
-        <ReminderSection />
-        <SummarySection />
-        <CalendarSection />
-        <GeoSection />
-
         <Section title="Company holidays">
           <SwitchRow
             label="Count holidays automatically"
@@ -191,6 +197,35 @@ export default function SettingsScreen() {
           <Button label="Edit holidays" onPress={() => router.push('/holidays')} />
         </Section>
 
+        <Section title="Lists">
+          <Labeled label="Locations">
+            <ListEditor
+              itemName="location"
+              items={s.locations}
+              onChange={(locations) => update({ locations })}
+            />
+          </Labeled>
+          <Labeled label="Time off types">
+            <ListEditor
+              itemName="time off type"
+              items={s.timeOffTypes}
+              onChange={(timeOffTypes) => update({ timeOffTypes })}
+            />
+          </Labeled>
+        </Section>
+      </Group>
+
+      <Group id="reminders" title="Reminders" shown={group}>
+        <ReminderSection />
+
+        <CalendarSection />
+
+        <SummarySection />
+
+        <GeoSection />
+      </Group>
+
+      <Group id="money" title="Pay and money" shown={group}>
         <Section title="Pay">
           <AppText variant="caption" tone="muted">
             For an estimate of your pay before taxes. Not an official pay stub. Leave the rate blank
@@ -279,26 +314,13 @@ export default function SettingsScreen() {
         </Section>
 
         <FinanceSection />
+
         <PartnerSection />
+
         <DrivingSection />
+      </Group>
 
-        <Section title="Lists">
-          <Labeled label="Locations">
-            <ListEditor
-              itemName="location"
-              items={s.locations}
-              onChange={(locations) => update({ locations })}
-            />
-          </Labeled>
-          <Labeled label="Time off types">
-            <ListEditor
-              itemName="time off type"
-              items={s.timeOffTypes}
-              onChange={(timeOffTypes) => update({ timeOffTypes })}
-            />
-          </Labeled>
-        </Section>
-
+      <Group id="app" title="App and data" shown={group}>
         <Section title="Look">
           <ChoiceChips
             label="Theme"
@@ -309,7 +331,7 @@ export default function SettingsScreen() {
         </Section>
 
         <BackupSection />
-      </SectionPositions.Provider>
+      </Group>
 
       {Platform.OS === 'web' ? (
         <AppText variant="caption" tone="muted">
@@ -330,12 +352,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  jump: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  pill: {
-    minHeight: MIN_TAP,
-    justifyContent: 'center',
-    paddingHorizontal: space.md,
-    borderRadius: radius.lg * 2,
-    borderWidth: 1,
-  },
+  groups: { flexGrow: 1 },
+  group: { gap: space.md },
+  groupTitle: { marginTop: space.sm, letterSpacing: 0.6 },
 });

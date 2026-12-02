@@ -12,14 +12,19 @@ type Props = {
   label: string;
   /** Whether tapping the selected chip clears it (default true). */
   clearable?: boolean;
+  /** Keep the chips on one line (inside a sideways-scrolling row). */
+  nowrap?: boolean;
 };
 
 /** One-of-many choice as tappable chips. A saved value no longer in the list still shows. */
-export function ChoiceChips({ options, value, onChange, label, clearable = true }: Props) {
+export function ChoiceChips({ options, value, onChange, label, clearable = true, nowrap }: Props) {
   const { colors } = useTheme();
   const all = value && !options.includes(value) ? [...options, value] : options;
   return (
-    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View
+      style={[styles.row, nowrap && styles.nowrap]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}>
       {all.map((option) => {
         const selected = option === value;
         return (
@@ -49,6 +54,7 @@ export function ChoiceChips({ options, value, onChange, label, clearable = true 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  nowrap: { flexWrap: 'nowrap' },
   chip: {
     minHeight: MIN_TAP,
     justifyContent: 'center',

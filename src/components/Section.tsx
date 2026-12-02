@@ -1,21 +1,15 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { radius, space, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
 
-/** Lets a screen's "Jump to" links find each section (title → position). */
-export const SectionPositions = createContext<((title: string, y: number) => void) | null>(null);
-
 /** A titled card on the Settings screen. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
-  const report = useContext(SectionPositions);
   return (
-    <View
-      onLayout={report ? (e) => report(title, e.nativeEvent.layout.y) : undefined}
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.heading}>
         <View style={[styles.accent, { backgroundColor: colors.accent }]} />
         <AppText variant="title" accessibilityRole="header">

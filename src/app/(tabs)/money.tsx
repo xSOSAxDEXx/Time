@@ -46,11 +46,29 @@ const MONTHS = [
   'December',
 ];
 
+/** "Taxes $113 · gas $3": the parts that aren't zero, or `none` when all are. */
+const parts = (items: [string, number][], none: string) =>
+  items
+    .filter(([, n]) => n)
+    .map(([label, n]) => `${label} ${formatDollars(n)}`)
+    .join(' · ') || none;
 /** What came off, for a note under take-home. */
 const offNote = (m: Money) =>
-  `Taxes ${formatDollars(m.taxes)} · deductions ${formatDollars(m.deductions)}`;
+  parts(
+    [
+      ['Taxes', m.taxes],
+      ['deductions', m.deductions],
+    ],
+    'No taxes or deductions set',
+  );
 const billsNote = (m: Money) =>
-  `Bills ${formatDollars(m.bills + m.partnerBills)}${m.gas ? ` · gas ${formatDollars(m.gas)}` : ''}`;
+  parts(
+    [
+      ['Bills', m.bills + m.partnerBills],
+      ['gas', m.gas],
+    ],
+    'No bills set',
+  );
 /** A month's miles: drives and the daily commute. */
 const monthMiles = (m: MonthMoney) => (m.driving ? m.driving.miles + m.driving.commuteMiles : 0);
 /** All the bills and gas that come out of take-home. */
@@ -266,9 +284,15 @@ export default function MoneyScreen() {
         <StatCard
           label="Taxes"
           value={formatDollars(y.taxes)}
-          note={`Federal ${formatDollars(y.federal)} · state ${formatDollars(y.state)}${
-            y.local ? ` · local ${formatDollars(y.local)}` : ''
-          } · Soc. Sec. + Medicare ${formatDollars(y.fica)}`}
+          note={parts(
+            [
+              ['Federal', y.federal],
+              ['state', y.state],
+              ['local', y.local],
+              ['Soc. Sec. + Medicare', y.fica],
+            ],
+            'No taxes set',
+          )}
         />
         {hasDriving ? driveCards('this year', total.driving) : null}
       </View>

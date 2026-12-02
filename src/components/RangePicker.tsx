@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { RANGE_PRESETS, type DateRange, type RangePreset } from '@/timecard/charts';
 import { formatShortDate, fromKey } from '@/timecard/dates';
@@ -25,40 +25,47 @@ export function RangePicker({ preset, range, onPreset, onCustom }: Props) {
   const current = OPTIONS.find((o) => o.value === preset) ?? OPTIONS[0];
   return (
     <View style={styles.root}>
-      <ChoiceChips
-        label="Date range"
-        clearable={false}
-        options={OPTIONS.map((o) => o.label)}
-        value={current.label}
-        onChange={(label) => {
-          const picked = OPTIONS.find((o) => o.label === label);
-          if (picked) onPreset(picked.value);
-        }}
-      />
-      <View style={styles.dates}>
-        <View style={styles.date}>
-          <AppText variant="label" tone="muted">
-            From
-          </AppText>
-          <DateField
-            label="From date"
-            buttonLabel={withYear(range.from)}
-            value={range.from}
-            onChange={(from) => onCustom(from, range.to)}
-          />
+      {/* One row that scrolls sideways, so the chart starts higher up the screen. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ChoiceChips
+          label="Date range"
+          clearable={false}
+          nowrap
+          options={OPTIONS.map((o) => o.label)}
+          value={current.label}
+          onChange={(label) => {
+            const picked = OPTIONS.find((o) => o.label === label);
+            if (picked) onPreset(picked.value);
+          }}
+        />
+      </ScrollView>
+      {/* The range's dates show in the summary below; pick them only for Custom. */}
+      {preset === 'custom' ? (
+        <View style={styles.dates}>
+          <View style={styles.date}>
+            <AppText variant="label" tone="muted">
+              From
+            </AppText>
+            <DateField
+              label="From date"
+              buttonLabel={withYear(range.from)}
+              value={range.from}
+              onChange={(from) => onCustom(from, range.to)}
+            />
+          </View>
+          <View style={styles.date}>
+            <AppText variant="label" tone="muted">
+              To
+            </AppText>
+            <DateField
+              label="To date"
+              buttonLabel={withYear(range.to)}
+              value={range.to}
+              onChange={(to) => onCustom(range.from, to)}
+            />
+          </View>
         </View>
-        <View style={styles.date}>
-          <AppText variant="label" tone="muted">
-            To
-          </AppText>
-          <DateField
-            label="To date"
-            buttonLabel={withYear(range.to)}
-            value={range.to}
-            onChange={(to) => onCustom(range.from, to)}
-          />
-        </View>
-      </View>
+      ) : null}
     </View>
   );
 }

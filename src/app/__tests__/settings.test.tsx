@@ -28,6 +28,17 @@ async function type(label: string, text: string) {
 }
 
 describe('settings', () => {
+  it('narrows to one group of settings, and back to all', async () => {
+    await open();
+    expect(screen.getByRole('header', { name: 'YOUR WORK' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Money' }));
+    expect(screen.queryByRole('header', { name: 'About you' })).toBeNull();
+    expect(screen.getByRole('header', { name: 'Pay' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Finance and bills' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'All' }));
+    expect(screen.getByRole('header', { name: 'About you' })).toBeOnTheScreen();
+  });
+
   it('starts blank about you and saves what you type', async () => {
     await open();
     expect(screen.getByLabelText('Name').props.value).toBe('');

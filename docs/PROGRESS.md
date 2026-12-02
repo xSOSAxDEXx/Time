@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 2 Dec 2026 (salary daily cap, code review fixes)._
+_Last updated: 2 Dec 2026 (reminders, calendar link, easier day editor, Settings groups)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,28 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## Reminders, calendar, day editor and Settings (2 Dec 2026, owner request)
+
+- **Reminders and planned time off** (§3.15): work task reminders, and time
+  off filled into empty work days and reminded the work day before at 3 PM
+  (owner's choice). "Coming up" on the Week screen; list and editor screens.
+- **Calendar both ways** (owner's choice: through the phone's calendar, no
+  account; Android only): add from upcoming events, and add reminders and
+  time off to a chosen calendar. New dependency `expo-calendar` (README).
+  Needs a phone test: an all-day event's dates, and that the Google or
+  Outlook calendar shows Punch'd's events after a sync.
+- **Day editor** (owner: "finicky"): picking a time off type fills the rest
+  of the day; Full day / Half day; the comment saves as you type (it was
+  lost if you went back while typing). Grouped into Shift, Time off,
+  Comment, Where.
+- **Settings:** the 14 jump links became one row of group chips (All, Work,
+  Reminders, Money, App) with group headings. **Charts:** the range row
+  scrolls sideways and the From/To dates show only for Custom, so the chart
+  starts near the top. **Money:** card notes leave out $0 parts.
+- Defaults I chose (owner can change): task with no time reminded at 8 AM;
+  time off reminded at 3 PM the work day before; calendar events 30 minutes
+  for a task with a time; "Coming up" covers 7 days.
 
 ## Salary cap and code review fixes (2 Dec 2026)
 

@@ -113,7 +113,11 @@ export default function PlanScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <AppText variant="title" accessibilityRole="header">
-        {isNew ? 'New reminder or time off' : 'Change reminder'}
+        {isNew
+          ? 'New reminder or time off'
+          : plan.kind === 'task'
+            ? 'Change reminder'
+            : 'Change time off'}
       </AppText>
 
       <Section title="What">

@@ -213,6 +213,38 @@ breaks with their times, drives and the comment.
   email app with the summary filled in. On the web it opens a `mailto:`
   link. Free Expo module, no account, no network use by Punch'd.
 
+## Reminders, planned time off and the calendar
+
+Owner request, 2 Dec 2026. **Add a reminder or time off** (Week screen, or
+Settings → Reminders and calendar).
+
+- **Work task:** reminded at its time on its day, or 8 AM with no time.
+- **Time off:** filled into the time card on each work day it covers (not
+  weekends or counted company holidays), only on days with nothing logged,
+  and reminded the work day before at 3 PM. Removing it clears the days
+  still as it left them.
+- The next week's plans show on the Week screen ("Coming up"). Plans are
+  kept in Settings, so they're in backups.
+- **Calendar (Android):** Punch'd reads and writes the phone's own calendar
+  provider, which includes any Google or Outlook account signed in on the
+  phone. No Google or Microsoft account, API key or server is involved.
+  "Add from my calendar" turns an upcoming event into a reminder or time
+  off; reminders and time off can be added to a calendar chosen in Settings
+  (an all-day event for time off, 30 minutes for a task with a time).
+- **Web (and iPhone):** no notifications with the page closed and no
+  calendar access; the Week screen's "Coming up" card is the reminder.
+- Logic: `src/timecard/plans.ts` and `src/calendar/convert.ts` (pure,
+  tested); side effects in `src/plans/actions.ts`, `src/calendar/phone.ts`
+  and `src/notifications/planNotify.ts`.
+
+### Dependency added (reminders and calendar)
+
+- `expo-calendar` (the version Expo SDK 58 lists, used through
+  `expo-calendar/legacy`): reads upcoming events and adds Punch'd's
+  reminders and time off to a calendar on the phone. Asks for calendar
+  access the first time it's used. Free Expo module, no account; nothing
+  leaves the phone.
+
 ## Arrive and leave (Android)
 
 Settings → Arrive and leave (off by default). Give each place in your
