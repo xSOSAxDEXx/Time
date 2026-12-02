@@ -14,8 +14,12 @@
  *   paycheck, or a % of take-home (owner request, 2 Dec 2026).
  * - Spending = purchases typed in or read from a card statement, for the
  *   same days (spending.ts); refunds come off.
- * - Left over = take-home − saved − bills − gas for the month's trips and
- *   daily commute (each day with a start time) − spending. With a partner
+ * - Gas (owner request, 2 Dec 2026): what the card statements show for Gas
+ *   when there is any, since that's what was really spent; otherwise the
+ *   estimate from miles. The work part (daily commute on each day with a
+ *   start time, plus logged work drives) is always worked out from the
+ *   miles, MPG and gas price, so it can be told apart from the rest.
+ * - Left over = take-home − saved − bills − gas − spending (other than gas). With a partner
  *   included, their take-home is added and their bills taken off too.
  * - Amounts per paycheck, week or year are spread evenly over the months.
  *   A month only partly covered (before the first logged day, or after
@@ -36,7 +40,7 @@ import type {
 
 import { addDays, fromKey, toKey } from './dates';
 import { formatMoney, rangePay, type PayRule } from './pay';
-import { spendingBetween, type Purchase, type SpendingTotals } from './spending';
+import { GAS, spendingBetween, type Purchase, type SpendingTotals } from './spending';
 import { isEmptyEntry, type DateKey, type Entries, type Trip } from './types';
 
 export const PAYCHECKS_PER_YEAR: Record<PaySchedule, number> = {
@@ -149,8 +153,16 @@ export type Money = {
   /** Put into savings accounts. */
   saved: number;
   bills: number;
+  /** Gas taken off: the card's gas when there is any, else the estimate from miles. */
   gas: number;
-  /** Purchases outside the bills (refunds taken off). */
+  /** Gas on card statements and purchases (the Gas category). */
+  cardGas: number;
+  /** Gas estimated from miles, MPG and gas price: all driving logged. */
+  gasEstimate: number;
+  /** The work part of the estimate: the daily commute, and logged work drives. */
+  commuteGas: number;
+  tripGas: number;
+  /** Purchases outside the bills, other than gas (refunds taken off). */
   spending: number;
   /** A partner's take-home and bills (0 unless they're included). */
   partnerTakeHome: number;
@@ -180,6 +192,10 @@ export const NO_MONEY: Money = {
   saved: 0,
   bills: 0,
   gas: 0,
+  cardGas: 0,
+  gasEstimate: 0,
+  commuteGas: 0,
+  tripGas: 0,
   spending: 0,
   partnerTakeHome: 0,
   partnerBills: 0,
@@ -287,8 +303,14 @@ export function moneyFrom(
       partnerBills += n;
     }
   }
-  const spending = spent?.total ?? 0;
-  for (const [category, n] of spent?.byCategory ?? []) items[`spend:${category}`] = n;
+  // Card gas is shown under Gas, not with the rest of the spending.
+  let cardGas = 0;
+  for (const [category, n] of spent?.byCategory ?? []) {
+    if (category === GAS) cardGas = n;
+    else items[`spend:${category}`] = n;
+  }
+  const spending = (spent?.total ?? 0) - cardGas;
+  const gasOff = cardGas > 0 ? cardGas : gas;
   return {
     gross,
     paidHours: 0,
@@ -302,11 +324,15 @@ export function moneyFrom(
     takeHome,
     saved,
     bills,
-    gas,
+    gas: gasOff,
+    cardGas,
+    gasEstimate: gas,
+    commuteGas: 0,
+    tripGas: 0,
     spending,
     partnerTakeHome,
     partnerBills,
-    leftOver: takeHome + partnerTakeHome - saved - bills - partnerBills - gas - spending,
+    leftOver: takeHome + partnerTakeHome - saved - bills - partnerBills - gasOff - spending,
     months: share,
     items,
   };
@@ -402,6 +428,8 @@ export function periodMoney(
     spendingBetween(purchases, from, to),
   );
   money.paidHours = pay.regularHours + pay.overtimeHours + pay.paidTimeOffHours;
+  money.commuteGas = driveCosts(drive.commuteMiles, driving).gas ?? 0;
+  money.tripGas = driveCosts(drive.miles, driving).gas ?? 0;
   money.unpaidHours = pay.unpaidHours;
   return { money, driving: drive };
 }

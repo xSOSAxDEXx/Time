@@ -324,3 +324,56 @@ describe('savings and spending', () => {
     expect(accountsNow(saving.savings, entries, '2030-01-06', rule, saving)[0].added).toBe(0);
   });
 });
+
+describe('gas: the card total and the work part', () => {
+  const rule: PayRule = { hourlyRate: 20, overtime: { kind: 'none' }, timeOffPay: {} };
+  const commuting: Driving = { ...driving, commuteMiles: 25 };
+  const entries = of(
+    day('2030-01-07', { start: '08:00', end: '16:00' }),
+    day('2030-01-08', {
+      start: '08:00',
+      end: '16:00',
+      trips: [{ from: 'Main office', to: 'Client site' }],
+    }),
+  );
+  const buy = (date: string, amount: number, category: string) => ({
+    id: date + category,
+    date,
+    amount,
+    description: category,
+    category,
+    source: 'statement' as const,
+  });
+
+  it('with no card gas, the estimate from miles comes off', () => {
+    const [jan] = yearMoney(entries, 2030, '2030-01-31', rule, finance, commuting);
+    // 50 mi commute + 20 mi drive at 25 mpg and $3.20.
+    expect(jan.money!.commuteGas).toBeCloseTo((50 / 25) * 3.2);
+    expect(jan.money!.tripGas).toBeCloseTo((20 / 25) * 3.2);
+    expect(jan.money!.gasEstimate).toBeCloseTo((70 / 25) * 3.2);
+    expect(jan.money!.gas).toBeCloseTo((70 / 25) * 3.2);
+    expect(jan.money!.cardGas).toBe(0);
+  });
+
+  it("with card gas, the card's total comes off and the work part is still worked out", () => {
+    const [jan] = yearMoney(
+      entries,
+      2030,
+      '2030-01-31',
+      rule,
+      finance,
+      commuting,
+      undefined,
+      undefined,
+      [buy('2030-01-09', 40, 'Gas'), buy('2030-01-10', 25, 'Gas'), buy('2030-01-10', 30, 'Dining')],
+    );
+    const m = jan.money!;
+    expect(m.cardGas).toBe(65);
+    expect(m.gas).toBe(65);
+    expect(m.commuteGas + m.tripGas).toBeCloseTo((70 / 25) * 3.2);
+    // Gas isn't counted again with the other spending.
+    expect(m.spending).toBe(30);
+    expect(m.items['spend:Gas']).toBeUndefined();
+    expect(m.leftOver).toBeCloseTo(m.takeHome - m.bills - 65 - 30);
+  });
+});

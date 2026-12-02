@@ -565,6 +565,7 @@ const SETTING_READERS: { [K in keyof Settings]: (v: unknown) => Settings[K] | nu
           .filter((p): p is Plan => p != null)
       : null,
   calendarId: (v) => (isString(v) ? v.slice(0, MAX_TEXT) : null),
+  spendingCategories: readList,
 };
 
 function readClockedSettings(raw: unknown): { settings: Partial<Settings>; skipped: number } {

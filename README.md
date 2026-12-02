@@ -165,7 +165,11 @@ description, category and amount or debit/credit columns by name, works
 out which sign is spending, leaves out card payments and skips purchases
 already loaded) or purchases typed in. Linking a card directly would need
 a bank-link service (an account, a server and card data leaving the
-phone), so Punch'd doesn't. Purchases are kept in their own store
+phone), so Punch'd doesn't. Amazon, subscriptions and gas stations are
+recognised from the description; other categories come from the
+statement and are added to an editable list. Gas uses the card's gas
+purchases when there are any, with the work part (daily commute and work
+drives, from the miles) broken out. Purchases are kept in their own store
 (`clocked-spending`) and in backups.
 
 Settings → **Spouse or partner**: their take-home pay per paycheck, how

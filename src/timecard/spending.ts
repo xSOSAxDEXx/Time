@@ -28,35 +28,76 @@ export type Purchase = {
   source: 'statement' | 'hand';
 };
 
+/**
+ * The categories to start with. People can add their own, and a
+ * statement's own categories that don't fit one of these are kept under
+ * the statement's name and added to the list (owner request, 2 Dec 2026).
+ */
 export const SPENDING_CATEGORIES = [
   'Groceries',
   'Dining',
   'Gas',
+  'Amazon',
+  'Subscriptions',
   'Shopping',
   'Entertainment',
   'Health',
   'Travel',
   'Home',
   'Other',
-] as const;
+];
+
+/** Card gas: shown under Gas on the Money tab, next to the work driving estimate. */
+export const GAS = 'Gas';
 
 /** More than anyone keeps; old ones can be removed by month. */
 export const MAX_PURCHASES = 20_000;
 
-/** The statement's own category (or the description) → one of ours. */
+/** Merchants recognised from the description, whatever the statement's category. */
+const MERCHANT_WORDS: [string, RegExp][] = [
+  [
+    'Subscriptions',
+    /netflix|spotify|hulu|disney ?(plus|\+)|\bmax\.com|hbo ?max|paramount\+?|peacock|apple\.com\/bill|itunes|youtube ?(premium|tv)|google \*(youtube|storage|one|play)|amazon prime|prime video|kindle unltd|audible|patreon|siriusxm|xbox|playstation|nintendo|adobe|dropbox|icloud|openai|chatgpt|crunchyroll|microsoft ?\*/i,
+  ],
+  ['Amazon', /amazon|amzn/i],
+  [
+    'Gas',
+    /\b(shell|exxon|exxonmobil|mobil|sunoco|citgo|irving|cumberland farms|speedway|wawa|sheetz|gulf oil|valero|marathon petro|chevron|circle k|bp)\b|costco gas|sams club fuel/i,
+  ],
+];
+
+/** A statement's category text → one of ours. */
 const CATEGORY_WORDS: [string, RegExp][] = [
   ['Groceries', /grocer|supermarket|food market/i],
   ['Dining', /restaurant|dining|food & drink|fast food|coffee|cafe/i],
   ['Gas', /\bgas\b|fuel|gasoline|service station/i],
-  ['Travel', /travel|airline|air travel|hotel|lodging|car rental|parking|toll/i],
+  ['Travel', /travel|airline|airfare|air travel|hotel|lodging|car rental|parking|toll/i],
   ['Health', /health|medical|pharmacy|doctor|dental|drugstore/i],
   ['Entertainment', /entertainment|movie|streaming|music|games/i],
   ['Home', /home|hardware|furnish|utilities/i],
   ['Shopping', /shopping|merchandise|retail|department|clothing|electronics/i],
 ];
 
-export function guessCategory(text: string): string {
-  return CATEGORY_WORDS.find(([, re]) => re.test(text))?.[0] ?? 'Other';
+/** "Other Services" stays "Other Services"; "PHONE/CABLE" → "Phone/Cable". */
+function tidyCategory(text: string): string {
+  const t = text.trim().replace(/\s+/g, ' ').slice(0, 40);
+  return t === t.toUpperCase()
+    ? t.toLowerCase().replace(/(^|[\s/&-])\w/g, (c) => c.toUpperCase())
+    : t;
+}
+
+/**
+ * Which category a purchase goes in: a known merchant (Amazon,
+ * subscriptions, gas stations) first, then the statement's category if it
+ * matches one of ours, else the statement's own category as it is. With no
+ * category on the statement, the description is matched too, else Other.
+ */
+export function categorize(description: string, statementCategory = ''): string {
+  const merchant = MERCHANT_WORDS.find(([, re]) => re.test(description))?.[0];
+  if (merchant) return merchant;
+  const theirs = statementCategory.trim();
+  if (theirs) return CATEGORY_WORDS.find(([, re]) => re.test(theirs))?.[0] ?? tidyCategory(theirs);
+  return CATEGORY_WORDS.find(([, re]) => re.test(description))?.[0] ?? 'Other';
 }
 
 /** One CSV line → cells (quotes and doubled quotes handled). */
@@ -193,7 +234,7 @@ export function parseStatement(text: string): StatementResult {
       date: day,
       amount: Math.round(spent * 100) / 100,
       description,
-      category: guessCategory(theirs || description),
+      category: categorize(description, theirs),
       source: 'statement',
     });
   }

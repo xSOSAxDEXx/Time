@@ -84,7 +84,14 @@ describe('Money tab', () => {
     ).toBeOnTheScreen();
     // Rent for Jan 7–11 (5 of 31 days) is $161.29; gas for 20 mi is $2.56.
     expect(screen.getByLabelText('Rent: $161.29')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Estimated: $2.56, 20 mi: 1 drive')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText(
+        'Estimated from miles: $2.56, 20 mi at your MPG and gas price. Import a card statement to use what you really spent.',
+      ),
+    ).toBeOnTheScreen();
+    // The work part, from the miles.
+    expect(screen.getByLabelText('Work drives: $2.56, 20 mi in 1 logged drive')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Work driving: $2.56')).toBeOnTheScreen();
     // What isn't set up says so.
     expect(screen.getByText('None set up (401(k), health insurance…).')).toBeOnTheScreen();
     expect(screen.getByText('No savings accounts.')).toBeOnTheScreen();
@@ -133,8 +140,9 @@ describe('Money tab', () => {
     expect(screen.getByLabelText('Gym (Sam): $50.00')).toBeOnTheScreen();
     // Commute: 4 days clocked in × 14 mi = 56 mi, plus the 20 mi drive; gas $9.73.
     expect(
-      screen.getByLabelText('Estimated: $9.73, 76 mi: 1 drive, commute on 4 days'),
+      screen.getByLabelText('Daily commute: $7.17, 56 mi on 4 days clocked in'),
     ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Work driving: $9.73')).toBeOnTheScreen();
     // 527.04 + 200 − 161.29 − 50 − 9.73.
     expect(screen.getByLabelText('Left over with Sam: $506.02')).toBeOnTheScreen();
 
@@ -211,6 +219,7 @@ describe('Money tab', () => {
         'Transaction Date,Post Date,Description,Category,Type,Amount,Memo',
         '01/09/2030,01/10/2030,PIZZA PLACE,Food & Drink,Sale,-23.10,',
         '01/10/2030,01/10/2030,SHOE STORE,Shopping,Sale,-60.00,',
+        '01/10/2030,01/10/2030,SHELL OIL 55,Gas,Sale,-30.00,',
         '01/10/2030,01/10/2030,Payment Thank You,,Payment,300.00,',
       ].join('\n'),
     );
@@ -218,9 +227,9 @@ describe('Money tab', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Import a statement (CSV)' })),
     );
     expect(
-      await screen.findByText('Added 2 purchases. Left out 1 card payment.'),
+      await screen.findByText('Added 3 purchases. Left out 1 card payment.'),
     ).toBeOnTheScreen();
-    expect(screen.getByLabelText('Spent $128.10')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Spent $158.10')).toBeOnTheScreen();
 
     // The same statement again adds nothing.
     files.__setNextPick(
@@ -237,8 +246,42 @@ describe('Money tab', () => {
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Done' })));
     expect(await screen.findByLabelText('Other spending: minus $128.10')).toBeOnTheScreen();
     expect(screen.getByLabelText('Shopping: $60.00')).toBeOnTheScreen();
-    // 363.19 − 128.10.
-    expect(screen.getByLabelText('Left over: $235.09')).toBeOnTheScreen();
+    // Gas comes from the card now, with the work part broken out.
+    expect(
+      screen.getByLabelText('On your card: $30.00, Gas purchases on your statements'),
+    ).toBeOnTheScreen();
+    expect(screen.getByLabelText('Work driving: $2.56')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Rest of your card gas: $27.44, Personal driving'),
+    ).toBeOnTheScreen();
+    // 363.19 + 2.56 (the estimate) − 30 (card gas) − 128.10.
+    expect(screen.getByLabelText('Left over: $207.65')).toBeOnTheScreen();
+  });
+
+  it("adds a statement's own categories to the list, and people can add their own", async () => {
+    await renderRouter(routes, { initialUrl: '/spending' });
+    files.__setNextPick(
+      [
+        'Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit',
+        '2030-01-03,2030-01-04,1001,AMAZON MKTPL*ZZ99,Merchandise,32.18,',
+        '2030-01-04,2030-01-05,1001,PHONE COMPANY,Phone/Cable,80.00,',
+      ].join('\n'),
+    );
+    await act(async () =>
+      fireEvent.press(screen.getByRole('button', { name: 'Import a statement (CSV)' })),
+    );
+    expect(
+      await screen.findByText('Added 2 purchases. New category from the statement: Phone/Cable.'),
+    ).toBeOnTheScreen();
+    expect(useSettings.getState().spendingCategories).toEqual(
+      expect.arrayContaining(['Amazon', 'Subscriptions', 'Phone/Cable']),
+    );
+    expect(
+      useSpending
+        .getState()
+        .purchases.map((p) => p.category)
+        .sort(),
+    ).toEqual(['Amazon', 'Phone/Cable']);
   });
 
   it('asks for an hourly rate first', async () => {

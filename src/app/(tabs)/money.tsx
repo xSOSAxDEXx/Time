@@ -324,7 +324,7 @@ export default function MoneyScreen() {
         </View>
         <AppText tone="muted">
           {purchases.length
-            ? `${purchases.length} ${purchases.length === 1 ? 'purchase' : 'purchases'} logged. ${shown?.spending ? `${formatMoney(shown.spending)} in ${periodName}, listed under Other spending above.` : `None in ${periodName}.`}`
+            ? `${purchases.length} ${purchases.length === 1 ? 'purchase' : 'purchases'} logged. ${shown && shown.spending + shown.cardGas ? `${formatMoney(shown.spending + shown.cardGas)} in ${periodName}, listed above under ${shown.cardGas ? 'Gas and ' : ''}Other spending.` : `None in ${periodName}.`}`
             : 'Import a card statement (CSV) or add purchases by hand to see where the rest of your money goes.'}
         </AppText>
       </View>

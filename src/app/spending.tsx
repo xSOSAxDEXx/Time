@@ -18,7 +18,9 @@ import { importStatement } from '@/spending/actions';
 import { useSpending } from '@/store/spending';
 import { formatShortDate, toKey } from '@/timecard/dates';
 import { formatMoney } from '@/timecard/pay';
-import { SPENDING_CATEGORIES, spendingBetween } from '@/timecard/spending';
+import { ListEditor } from '@/components/ListEditor';
+import { useSettings } from '@/store/settings';
+import { spendingBetween } from '@/timecard/spending';
 import { radius, space, useTheme } from '@/theme';
 
 const MONTHS = [
@@ -35,8 +37,6 @@ const MONTHS = [
   'November',
   'December',
 ];
-
-const CATEGORIES = [...SPENDING_CATEGORIES];
 
 /** The first and last day of the month `offset` months from `today`'s. */
 function monthRange(today: string, offset: number) {
@@ -59,6 +59,7 @@ export default function SpendingScreen() {
   const { colors } = useTheme();
   const today = useToday();
   const purchases = useSpending((s) => s.purchases);
+  const categories = useSettings((s) => s.spendingCategories);
   const { add, change, remove } = useSpending.getState();
   const [offset, setOffset] = useState(0);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -169,7 +170,7 @@ export default function SpendingScreen() {
         <ChoiceChips
           label="Category"
           clearable={false}
-          options={CATEGORIES}
+          options={categories}
           value={draft.category}
           onChange={(category) => setDraft({ ...draft, category })}
         />
@@ -258,7 +259,7 @@ export default function SpendingScreen() {
               <ChoiceChips
                 label={`Category for ${p.description}`}
                 clearable={false}
-                options={CATEGORIES}
+                options={categories}
                 value={p.category}
                 onChange={(category) => change(p.id, { category })}
               />
@@ -286,6 +287,20 @@ export default function SpendingScreen() {
           onPress={() => confirm('month', () => remove(shown.map((p) => p.id)))}
         />
       ) : null}
+
+      <Section title="Categories">
+        <AppText variant="caption" tone="muted">
+          Amazon, subscriptions (Netflix, Spotify, Apple, Prime…) and gas stations are spotted from
+          the description. Other purchases take the statement&apos;s own category, and new ones from
+          a statement are added here. Add your own, or remove ones you don&apos;t use. Gas shows
+          under Gas on the Money tab, next to your work driving.
+        </AppText>
+        <ListEditor
+          itemName="category"
+          items={categories}
+          onChange={(spendingCategories) => useSettings.getState().update({ spendingCategories })}
+        />
+      </Section>
 
       <Button variant="primary" label="Done" onPress={close} />
     </Screen>

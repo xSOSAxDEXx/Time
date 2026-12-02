@@ -118,6 +118,26 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
 
+## Gas split and categories (2 Dec 2026, owner request)
+
+- **Gas:** the card's Gas purchases are the total when imported (else the
+  estimate from miles); "Gas for work driving" shows the daily commute and
+  work drives from the miles, MPG and gas price, and the rest of the card
+  gas as personal. Owner said work gas is deductible; told them commuting
+  usually isn't and the app says to ask a tax preparer rather than calling
+  it deductible.
+- **Categories:** Amazon and Subscriptions added. Merchant words in the
+  description first (Amazon, subscriptions, gas stations), then the
+  statement's category matched to ours, else kept as the statement names
+  it and added to `spendingCategories` (editable on the Spending screen).
+- Built to Capital One's CSV layout (Transaction Date, Posted Date, Card
+  No., Description, Category, Debit, Credit), tested with made-up rows.
+  Owner offered their Sep/Oct statements; if used, only locally to check
+  the reader, never committed.
+- Waiting on the owner: bills paid by card (phone, internet, insurance)
+  count twice (Bills and spending). Suggested a way to leave a category out
+  of spending.
+
 ## Money tab, savings and spending (2 Dec 2026, owner request)
 
 The owner found the Money tab's boxes confusing and couldn't tell what was

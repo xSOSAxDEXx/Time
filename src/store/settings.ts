@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { GeoPlace } from '@/geofence/engine';
 import { STANDARD_HOLIDAYS, type HolidayRule } from '@/timecard/holidays';
 import type { Plan } from '@/timecard/plans';
+import { SPENDING_CATEGORIES } from '@/timecard/spending';
 import type { DateKey } from '@/timecard/types';
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -210,6 +211,11 @@ export type Settings = {
   /** Reminders for work tasks and planned time off (owner request, 2 Dec 2026). */
   plans: Plan[];
   /**
+   * Spending categories (owner request, 2 Dec 2026). Editable; a card
+   * statement's own categories that don't match one are added.
+   */
+  spendingCategories: string[];
+  /**
    * The phone calendar reminders and time off are added to (Android), by
    * id; '' to not add them. Upcoming events are read from every calendar.
    */
@@ -243,6 +249,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weeklySummaryEmail: '',
   plans: [],
   calendarId: '',
+  spendingCategories: SPENDING_CATEGORIES,
 };
 
 type SettingsState = Settings & {

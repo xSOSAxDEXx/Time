@@ -1,6 +1,7 @@
 import type { Outcome } from '@/backup/backup';
 import { pickStatementText } from '@/backup/fileIO';
 import { newId } from '@/components/BillsEditor';
+import { useSettings } from '@/store/settings';
 import { useSpending } from '@/store/spending';
 import { mergePurchases, parseStatement } from '@/timecard/spending';
 
@@ -27,11 +28,20 @@ export async function importStatement(): Promise<Outcome | null> {
     newId,
   );
   useSpending.getState().replaceAll(purchases);
+  // The statement's own categories that aren't in the list yet are added to it.
+  const { spendingCategories, update } = useSettings.getState();
+  const fresh = [...new Set(parsed.purchases.map((p) => p.category))].filter(
+    (c) => !spendingCategories.includes(c),
+  );
+  if (fresh.length) update({ spendingCategories: [...spendingCategories, ...fresh] });
   const notes = [
     added ? `Added ${plural(added, 'purchase', 'purchases')}.` : 'Nothing new to add.',
     duplicates ? `${duplicates} ${duplicates === 1 ? 'was' : 'were'} already here.` : '',
     parsed.paymentsSkipped
       ? `Left out ${plural(parsed.paymentsSkipped, 'card payment', 'card payments')}.`
+      : '',
+    fresh.length
+      ? `New ${fresh.length === 1 ? 'category' : 'categories'} from the statement: ${fresh.join(', ')}.`
       : '',
     parsed.unreadable
       ? `${plural(parsed.unreadable, "line couldn't", "lines couldn't")} be read.`

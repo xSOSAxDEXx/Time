@@ -334,6 +334,11 @@ your hours and the rates you enter: not a pay stub and not tax advice.
     hand (amount, what, day, category). Tap a purchase to change its
     category or remove it. Nothing is linked to your card; nothing leaves
     the device.
+  - **Categories:** Amazon, subscriptions (Netflix, Spotify, Apple,
+    Prime…) and gas stations are spotted from the description. Other
+    purchases take the statement's own category; new ones from a statement
+    are added to the list. Add your own or remove ones you don't use under
+    **Categories** on the Spending screen.
 
 ### What the Money tab shows
 
@@ -345,8 +350,14 @@ lists every amount, line by line:
   paycheck and per hour paid).
 - Then what comes out of take-home: **Into savings** (each account),
   **Bills** (each one, your partner's marked with their name), **Gas**
-  (estimated from your drives and commute) and **Other spending** (by
-  category).
+  and **Other spending** (by category).
+- **Gas** is what your card statements show for gas when you've imported
+  any, otherwise an estimate from your miles. **Gas for work driving**
+  breaks out your **Daily commute** and logged **Work drives** (from your
+  miles, MPG and gas price), and the **Rest of your card gas** (personal
+  driving). The year view gives the totals for tax time; what you can
+  deduct depends on your job (driving to your regular workplace usually
+  doesn't count), so ask a tax preparer.
 - **Left over** = take-home (+ your partner's) − savings − bills (+ theirs)
   − gas − spending. Red when it's below zero.
 - Anything not set up says so, with a link to set it up, so nothing is

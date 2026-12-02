@@ -384,7 +384,18 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   a CSV statement from the card's website (`timecard/spending.ts`), or
   purchases typed in. Card payments left out, refunds count against,
   duplicates skipped. Kept in `store/spending.ts` (`clocked-spending`) and
-  in backups (`spending`). Chart of each month's gross pay split into taxes,
+  in backups (`spending`).
+- **Categories** (owner request, 2 Dec 2026): Amazon and Subscriptions
+  added; known merchants (Amazon, subscriptions, gas stations) are spotted
+  from the description, else the statement's category (matched to ours, or
+  kept under its own name and added to `spendingCategories`, which people
+  can also edit).
+- **Gas split** (owner request, 2 Dec 2026): Gas on the Money tab is the
+  card's Gas purchases when there are any (else the estimate from miles),
+  and "Gas for work driving" breaks out the daily commute and logged work
+  drives from the miles, MPG and gas price, with the rest of the card gas
+  as personal. Not called tax-deductible (commuting usually isn't); the app
+  says to ask a tax preparer. Chart of each month's gross pay split into taxes,
   deductions, bills and gas, and left over; plus figures for this month
   and this year.
 - Fixed amounts are spread evenly over the year; a month only partly

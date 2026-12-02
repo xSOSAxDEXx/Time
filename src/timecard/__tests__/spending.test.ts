@@ -1,5 +1,5 @@
 import {
-  guessCategory,
+  categorize,
   mergePurchases,
   parseStatement,
   readStatementDate,
@@ -88,6 +88,26 @@ describe('parseStatement', () => {
     expect(r.unreadable).toBe(1);
   });
 
+  it('reads a Capital One–style statement', () => {
+    const r = ok(
+      [
+        'Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit',
+        '2030-10-02,2030-10-03,1001,AMAZON MKTPL*ZZ99,Merchandise,32.18,',
+        '2030-10-03,2030-10-04,1001,SPOTIFY USA,Entertainment,11.99,',
+        '2030-10-04,2030-10-05,1001,CUMBERLAND FARMS 123,Gas/Automotive,45.10,',
+        '2030-10-05,2030-10-06,1001,PHONE COMPANY,Phone/Cable,80.00,',
+        '2030-10-09,2030-10-09,1001,CAPITAL ONE AUTOPAY PYMT,Payment/Credit,,500.00',
+      ].join('\n'),
+    );
+    expect(r.purchases.map((p) => [p.category, p.amount])).toEqual([
+      ['Amazon', 32.18],
+      ['Subscriptions', 11.99],
+      ['Gas', 45.1],
+      ['Phone/Cable', 80],
+    ]);
+    expect(r.paymentsSkipped).toBe(1);
+  });
+
   it('refuses files that are not statements', () => {
     expect(parseStatement('{"format":"clocked-backup"}').ok).toBe(false);
     expect(parseStatement('Name,Phone\nA,1').ok).toBe(false);
@@ -101,10 +121,24 @@ describe('helpers', () => {
     expect(readStatementDate('2030-02-03T00:00')).toBe('2030-02-03');
   });
 
-  it('guesses categories', () => {
-    expect(guessCategory('Gas/Automotive')).toBe('Gas');
-    expect(guessCategory('Travel/ Entertainment')).toBe('Travel');
-    expect(guessCategory('Something')).toBe('Other');
+  it('sorts purchases into categories', () => {
+    // A merchant in the description wins over the statement's category.
+    expect(categorize('AMAZON MKTPL*AB12CD', 'Merchandise')).toBe('Amazon');
+    expect(categorize('AMZN Mktp US', 'Merchandise')).toBe('Amazon');
+    expect(categorize('Amazon Prime*XY12', 'Other Services')).toBe('Subscriptions');
+    expect(categorize('NETFLIX.COM', 'Entertainment')).toBe('Subscriptions');
+    expect(categorize('APPLE.COM/BILL', 'Other Services')).toBe('Subscriptions');
+    expect(categorize('SHELL OIL 1234', 'Other')).toBe('Gas');
+    // Then the statement's category, matched to ours…
+    expect(categorize('FUEL STOP 9', 'Gas/Automotive')).toBe('Gas');
+    expect(categorize('BIG STORE', 'Merchandise')).toBe('Shopping');
+    expect(categorize('AIRLINE CO', 'Airfare')).toBe('Travel');
+    // …or kept as the statement has it.
+    expect(categorize('PHONE CO', 'Phone/Cable')).toBe('Phone/Cable');
+    expect(categorize('BANK', 'FEE/INTEREST CHARGE')).toBe('Fee/Interest Charge');
+    // No category on the statement: the description, else Other.
+    expect(categorize('Corner Grocery')).toBe('Groceries');
+    expect(categorize('Something')).toBe('Other');
   });
 
   it('leaves out purchases already there when the same statement is loaded again', () => {

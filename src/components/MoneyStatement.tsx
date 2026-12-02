@@ -81,6 +81,7 @@ export function MoneyStatement({
     .map(([k, amount]) => ({ label: k.slice(6), amount }))
     .sort((a, b) => b.amount - a.amount);
   const miles = driving ? driving.miles + driving.commuteMiles : 0;
+  const workMiles = miles;
   const each = perPaycheck(m, finance.paySchedule);
   const perHour = m.paidHours > 0 ? m.takeHome / m.paidHours : null;
 
@@ -186,29 +187,78 @@ export function MoneyStatement({
         title="Gas"
         sign="−"
         lines={
-          gasSet && miles
+          m.cardGas > 0
             ? [
                 {
-                  label: 'Estimated',
-                  amount: m.gas,
-                  note: `${formatMiles(miles)}: ${[
-                    driving!.trips
-                      ? `${driving!.trips} ${driving!.trips === 1 ? 'drive' : 'drives'}`
-                      : '',
-                    driving!.commuteMiles
-                      ? `commute on ${driving!.commuteDays} ${driving!.commuteDays === 1 ? 'day' : 'days'}`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(', ')}`,
+                  label: 'On your card',
+                  amount: m.cardGas,
+                  note: 'Gas purchases on your statements',
                 },
               ]
-            : []
+            : gasSet && miles
+              ? [
+                  {
+                    label: 'Estimated from miles',
+                    amount: m.gas,
+                    note: `${formatMiles(miles)} at your MPG and gas price. Import a card statement to use what you really spent.`,
+                  },
+                ]
+              : []
         }
-        empty={gasSet ? 'No miles driven.' : 'Not counted: add MPG and gas price in Driving.'}
-        fix={gasSet ? undefined : '/settings'}
+        empty={
+          gasSet
+            ? 'No gas on your card and no miles driven.'
+            : 'Not counted: import a card statement, or add MPG and gas price in Driving.'
+        }
+        fix={gasSet ? '/spending' : '/settings'}
+        fixLabel={gasSet ? 'Import' : 'Set up'}
         color={c.onSite}
       />
+      {workMiles > 0 ? (
+        <View style={[styles.work, { borderColor: colors.border }]}>
+          <AppText variant="label">Gas for work driving</AppText>
+          {gasSet ? (
+            <>
+              {driving!.commuteMiles ? (
+                <Row
+                  label="Daily commute"
+                  amount={m.commuteGas}
+                  note={`${formatMiles(driving!.commuteMiles)} on ${driving!.commuteDays} ${driving!.commuteDays === 1 ? 'day' : 'days'} clocked in`}
+                />
+              ) : null}
+              {driving!.miles ? (
+                <Row
+                  label="Work drives"
+                  amount={m.tripGas}
+                  note={`${formatMiles(driving!.miles)} in ${driving!.trips} logged ${driving!.trips === 1 ? 'drive' : 'drives'}${driving!.unknownTrips ? ` (${driving!.unknownTrips} without miles)` : ''}`}
+                />
+              ) : null}
+              <Row label="Work driving" amount={m.commuteGas + m.tripGas} strong />
+              {m.cardGas > 0 ? (
+                <Row
+                  label="Rest of your card gas"
+                  amount={Math.max(0, m.cardGas - m.commuteGas - m.tripGas)}
+                  note={
+                    m.commuteGas + m.tripGas > m.cardGas
+                      ? 'Work driving is more than the gas on your card: some was likely paid another way.'
+                      : 'Personal driving'
+                  }
+                />
+              ) : null}
+            </>
+          ) : (
+            <AppText variant="caption" tone="muted">
+              {formatMiles(workMiles)} of work driving. Add MPG and gas price in Settings → Driving
+              to see what its gas cost.
+            </AppText>
+          )}
+          <AppText variant="caption" tone="muted">
+            Worked out from your miles, MPG and gas price; part of the gas above, not extra. Keep
+            the miles for taxes: what you can deduct depends on your job, and driving to your
+            regular workplace usually doesn&apos;t count. Ask a tax preparer.
+          </AppText>
+        </View>
+      ) : null}
       <Group
         title="Other spending"
         sign="−"
@@ -363,5 +413,6 @@ const styles = StyleSheet.create({
   group: { gap: 4 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   final: { borderTopWidth: 2, paddingTop: space.sm, gap: 2 },
+  work: { gap: 4, borderLeftWidth: 3, paddingLeft: space.sm, marginLeft: space.lg },
   aside: { gap: space.xs, padding: space.sm, borderRadius: radius.md, marginTop: space.sm },
 });
