@@ -6,6 +6,7 @@ import { promptText } from '@/geofence/text';
 import { useNow } from '@/hooks/useNow';
 import { useEntries } from '@/store/entries';
 import { useGeo } from '@/store/geo';
+import { useSettings } from '@/store/settings';
 import { radius, space, useTheme } from '@/theme';
 
 import { AppText } from './AppText';
@@ -21,8 +22,9 @@ export function GeoPrompts() {
   const pendingExit = useGeo((s) => s.pendingExit);
   const prompts = useGeo((s) => s.prompts);
   const entries = useEntries((s) => s.entries);
+  const enabled = useSettings((s) => s.geofencing);
   const now = useNow(30_000, !!pendingExit || prompts.length > 0);
-  const list = visiblePrompts({ inside: {}, pendingExit, prompts }, entries, now);
+  const list = enabled ? visiblePrompts({ inside: {}, pendingExit, prompts }, entries, now) : [];
   if (!list.length) return null;
   return (
     <View style={styles.list}>

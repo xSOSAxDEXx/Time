@@ -44,9 +44,11 @@ export function reminderPlan(
   entries: Entries,
   today: DateKey,
   options: ReminderOptions,
+  /** Yesterday's shift past the long-shift limit is a missed clock out, not open. */
+  now = new Date(),
 ): ReminderPlan | null {
   if (!options.enabled) return null;
-  const date = clockOutDate(entries, today);
+  const date = clockOutDate(entries, today, now);
   const entry = entries[date];
   if (!entry || !isInProgress(entry)) return null;
   const min = minClockOut(entry, options.requiredHours, options.usualBreakHours);

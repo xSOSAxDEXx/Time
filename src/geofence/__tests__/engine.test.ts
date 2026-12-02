@@ -226,6 +226,47 @@ describe('leaving and coming back', () => {
     expect(run(overnight, enter('Main office', 7, 53)).last.notify).toBeNull();
   });
 
+  it('yesterday left open after leaving: the next morning is "Clock in?", not a 15-hour break', () => {
+    const forgot = of(day('2030-01-08', { start: '08:00' }));
+    const y = (h: number) => new Date(2030, 0, 8, h).getTime();
+    let state = applyEvent(
+      EMPTY_GEO_STATE,
+      { kind: 'enter', place: 'Main office', at: y(8) },
+      forgot,
+    ).state;
+    state = applyEvent(state, { kind: 'exit', place: 'Main office', at: y(17) }, forgot).state;
+    expect(state.pendingExit).toMatchObject({ date: '2030-01-08' });
+    // Past the 16-hour limit the old "Clock out?" card goes away.
+    expect(visiblePrompts(state, forgot, at(7))).toEqual([]);
+    const morning = applyEvent(state, enter('Main office', 7, 55), forgot);
+    expect(morning.notify).toMatchObject({ kind: 'clockIn', date: TODAY });
+    const elsewhere = applyEvent(state, enter('Client site', 7, 55), forgot);
+    expect(elsewhere.notify).toMatchObject({ kind: 'clockIn', date: TODAY });
+  });
+
+  it('a new "Clock in?" takes back the old one’s notification', () => {
+    const { results } = run(
+      {},
+      enter('Main office', 7, 50),
+      exit('Main office', 7, 55),
+      enter('Client site', 8, 20),
+    );
+    expect(results[2].cancelPromptId).toBe(results[0].notify!.id);
+  });
+
+  it('the phone re-sending "arrived" later the same day (app restarted) asks nothing new', () => {
+    const { results } = run({}, enter('Main office', 7, 50), enter('Main office', 9));
+    expect(results[1].notify).toBeNull();
+    // Still there from yesterday: today is a new day.
+    const y = new Date(2030, 0, 8, 17).getTime();
+    const next = applyEvent(
+      { ...EMPTY_GEO_STATE, inside: { 'Main office': y } },
+      enter('Main office', 7, 50),
+      {},
+    );
+    expect(next.notify).toMatchObject({ kind: 'clockIn' });
+  });
+
   it('leaving with nothing open schedules nothing', () => {
     const { results } = run({}, enter('Main office', 8), exit('Main office', 9));
     expect(results[1].scheduleClockOut).toBeNull();
@@ -279,6 +320,7 @@ describe('GPS blips at the edge of a circle', () => {
     const blipOut = applyEvent(s, exit('Main office', 12, 11), working);
     s = blipOut.state;
     expect(blipOut.cancelPromptId).toBe(blipIn.notify!.id);
+    // Already answered "On a break": not asked again.
     expect(blipOut.scheduleClockOut).toBeNull();
     expect(s.pendingExit).toMatchObject({ at: at(12), answered: true });
     expect(visiblePrompts(s, working, at(12, 20))).toEqual([]);
@@ -287,6 +329,30 @@ describe('GPS blips at the edge of a circle', () => {
     const back = applyEvent(s, enter('Main office', 12, 30), working);
     expect(back.notify).toMatchObject({ kind: 'break', from: at(12), to: at(12, 30) });
     expect(visiblePrompts(back.state, working, at(12, 40))).toHaveLength(1);
+  });
+
+  it('a blip before "Clock out?" is answered sends it again', () => {
+    const { state } = run(working, enter('Main office', 8), exit('Main office', 12));
+    const blipIn = applyEvent(state, enter('Main office', 12, 10), working);
+    expect(blipIn.cancelClockOut).toBe(true);
+    const blipOut = applyEvent(blipIn.state, exit('Main office', 12, 11), working);
+    expect(blipOut.scheduleClockOut).toMatchObject({ at: at(12) });
+  });
+
+  it('a break logged from seconds-precise times matches its break time', () => {
+    const t = (h: number, m: number, sec: number) => new Date(2030, 0, 9, h, m, sec).getTime();
+    const e = day(TODAY, { start: '08:00' });
+    const { state } = run(of(e), { kind: 'enter', place: 'Main office', at: at(8) });
+    let s = applyEvent(
+      state,
+      { kind: 'exit', place: 'Main office', at: t(11, 30, 50) },
+      of(e),
+    ).state;
+    const back = applyEvent(s, { kind: 'enter', place: 'Main office', at: t(11, 54, 10) }, of(e));
+    s = back.state;
+    const patch = answerPatch(back.notify!, 'break', of(e))!;
+    expect(patch.breaks).toEqual([{ start: '11:30', end: '11:54' }]);
+    expect(Math.round(patch.breakHours! * 60)).toBe(24);
   });
 
   it('"Clock out?" answered after coming back still counts', () => {

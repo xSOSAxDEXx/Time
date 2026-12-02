@@ -8,5 +8,15 @@ export function usePayRule(): PayRule {
   const hourlyRate = useSettings((s) => s.hourlyRate);
   const overtime = useSettings((s) => s.overtime);
   const timeOffPay = useSettings((s) => s.timeOffPay);
-  return useMemo(() => ({ hourlyRate, overtime, timeOffPay }), [hourlyRate, overtime, timeOffPay]);
+  const capped = useSettings((s) => s.salaryDailyCap);
+  const requiredHours = useSettings((s) => s.requiredHours);
+  return useMemo(
+    () => ({
+      hourlyRate,
+      overtime,
+      timeOffPay,
+      dailyCapHours: capped ? requiredHours : null,
+    }),
+    [hourlyRate, overtime, timeOffPay, capped, requiredHours],
+  );
 }

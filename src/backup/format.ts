@@ -287,7 +287,7 @@ function readHoliday(v: unknown): HolidayRule | null {
     v.kind === 'weekday' &&
     isInt(v.month, 1, 12) &&
     isInt(v.weekday, 0, 6) &&
-    (v.nth === -1 || isInt(v.nth, 1, 5)) &&
+    (v.nth === -1 || isInt(v.nth, 1, 4)) &&
     isInt(v.offsetDays, -14, 14)
   ) {
     return {
@@ -455,6 +455,7 @@ const SETTING_READERS: { [K in keyof Settings]: (v: unknown) => Settings[K] | nu
   reminderLeadMinutes: (v) => (v === 0 || v === 5 || v === 10 || v === 15 ? v : null),
   hourlyRate: (v) => (v === null ? null : inRange(v, 0, 100_000) ? v : null),
   overtime: readOvertime,
+  salaryDailyCap: (v) => (typeof v === 'boolean' ? v : null),
   timeOffPay: (v) => {
     if (!isObject(v)) return null;
     const out: Record<string, number> = {};
@@ -499,7 +500,8 @@ function readClockedSettings(raw: unknown): { settings: Partial<Settings>; skipp
 /** The HTML page's settings, under the app's names. */
 function readHtmlSettings(raw: unknown): { settings: Partial<Settings>; skipped: number } {
   if (!isObject(raw)) return { settings: {}, skipped: 0 };
-  const theme = raw.theme === '' || raw.theme == null ? 'system' : raw.theme;
+  // The page saved "" for match system; a file without a theme leaves yours alone.
+  const theme = raw.theme === '' || raw.theme === null ? 'system' : raw.theme;
   return readClockedSettings({
     ...(raw.name !== undefined && { name: raw.name }),
     ...(raw.badge !== undefined && { badge: raw.badge }),
@@ -507,7 +509,7 @@ function readHtmlSettings(raw: unknown): { settings: Partial<Settings>; skipped:
     ...(raw.reqHours !== undefined && { requiredHours: toNumber(raw.reqHours) }),
     ...(raw.locations !== undefined && { locations: raw.locations }),
     ...(raw.offTypes !== undefined && { timeOffTypes: raw.offTypes }),
-    theme,
+    ...(theme !== undefined && { theme }),
   });
 }
 

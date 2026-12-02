@@ -5,7 +5,7 @@ import { useSettings } from '@/store/settings';
 import { emptyEntry } from '@/timecard/types';
 
 import { EMPTY_GEO_STATE } from '../engine';
-import { answerGeoPrompt } from '../handle';
+import { answerGeoPrompt, resetGeo } from '../handle';
 import { GEOFENCE_TASK } from '../native';
 
 const taskManager = jest.requireMock('expo-task-manager') as {
@@ -33,7 +33,12 @@ const EXIT = 2;
 
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2030, 0, 9, 7, 52) });
-  useSettings.getState().replaceAll({ holidays: [], geofencing: true });
+  useSettings.getState().replaceAll({
+    holidays: [],
+    geofencing: true,
+    locations: ['Main office'],
+    places: [{ location: 'Main office', latitude: 40, longitude: -75, radiusMeters: 150 }],
+  });
   useEntries.setState({ entries: {} });
   useGeo.getState().set(EMPTY_GEO_STATE);
   notifications.__scheduled.clear();
@@ -143,5 +148,26 @@ describe('the background task', () => {
     await run(ENTER);
     expect(useGeo.getState().prompts).toEqual([]);
     expect(notifications.__scheduled.size).toBe(0);
+  });
+
+  it('a place removed from Locations no longer hides leaving', async () => {
+    useEntries.setState({
+      entries: { '2030-01-09': { ...emptyEntry('2030-01-09'), start: '07:52' } },
+    });
+    // Inside "Old site" when it was removed: its exit will never come.
+    useGeo.getState().set({ ...EMPTY_GEO_STATE, inside: { 'Old site': Date.now() } });
+    await run(ENTER);
+    jest.setSystemTime(new Date(2030, 0, 9, 12));
+    await run(EXIT);
+    expect(useGeo.getState().pendingExit).toMatchObject({ place: 'Main office' });
+  });
+
+  it('turning it off forgets everything and takes back the questions', async () => {
+    await run(ENTER);
+    const [prompt] = useGeo.getState().prompts;
+    expect(notifications.__scheduled.has(prompt.id)).toBe(true);
+    await resetGeo();
+    expect(useGeo.getState()).toMatchObject(EMPTY_GEO_STATE);
+    expect(notifications.__scheduled.has(prompt.id)).toBe(false);
   });
 });

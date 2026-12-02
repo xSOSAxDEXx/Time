@@ -68,19 +68,19 @@ it again: the first visit after an update can still show the old copy.
 
 Open **Settings**. Everything is optional except what you want to use.
 
-| Section                | What to set                                                                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **About you**          | Name, badge number and primary location (shown on the Week screen).                                                                       |
-| **Work day**           | **Required hours per day** (8 unless yours differs). **Usual break** in minutes, and **Usual break starts at** (12:00 PM unless changed). |
-| **Lists**              | Your **Locations** and **time off types** (PTO, Floating, ...). Tap a name to remove it; type a new one to add it.                        |
-| **Company holidays**   | Your company's holidays. They repeat every year, so you set them once.                                                                    |
-| **Pay**                | Your **hourly rate**, overtime rule, and how each time off type is paid. Leave the rate blank to hide pay everywhere.                     |
-| **Clock-out reminder** | On by default: a notification when you reach min clock out, optionally a few minutes early.                                               |
-| **Arrive and leave**   | Android only. See [section 5](#5-arrive-and-leave-android).                                                                               |
-| **Finance and bills**  | Taxes, paycheck deductions and bills, for the Money tab. See [section 7](#7-money).                                                       |
-| **Spouse or partner**  | Their take-home pay and bills, if you want "left over" for the two of you.                                                                |
-| **Driving**            | MPG, gas price, mileage reimbursement rate, daily commute, and miles between places.                                                      |
-| **Backup and export**  | Back up, restore, and export a spreadsheet.                                                                                               |
+| Section                | What to set                                                                                                                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **About you**          | Name, badge number and primary location (shown on the Week screen).                                                                                                                                       |
+| **Work day**           | **Required hours per day** (8 unless yours differs). **Usual break** in minutes, and **Usual break starts at** (12:00 PM unless changed).                                                                 |
+| **Lists**              | Your **Locations** and **time off types** (PTO, Floating, ...). Tap a name to remove it; type a new one to add it.                                                                                        |
+| **Company holidays**   | Your company's holidays. They repeat every year, so you set them once.                                                                                                                                    |
+| **Pay**                | Your **hourly rate**, overtime rule, and how each time off type is paid. **Salary: pay up to 8 hours a day** stops paying past your required hours each day. Leave the rate blank to hide pay everywhere. |
+| **Clock-out reminder** | On by default: a notification when you reach min clock out, optionally a few minutes early.                                                                                                               |
+| **Arrive and leave**   | Android only. See [section 5](#5-arrive-and-leave-android).                                                                                                                                               |
+| **Finance and bills**  | Taxes, paycheck deductions and bills, for the Money tab. See [section 7](#7-money).                                                                                                                       |
+| **Spouse or partner**  | Their take-home pay and bills, if you want "left over" for the two of you.                                                                                                                                |
+| **Driving**            | MPG, gas price, mileage reimbursement rate, daily commute, and miles between places.                                                                                                                      |
+| **Backup and export**  | Back up, restore, and export a spreadsheet.                                                                                                                                                               |
 
 ---
 

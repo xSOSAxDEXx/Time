@@ -48,7 +48,7 @@ export async function exportCsv(now = new Date()): Promise<Outcome> {
   const real = useEntries.getState().entries;
   const first = loggedDates(real)[0];
   if (!first) return { ok: false, message: 'Nothing logged yet, so there is nothing to export.' };
-  const { holidays, autoHolidays, requiredHours } = useSettings.getState();
+  const { holidays, autoHolidays, requiredHours, driving } = useSettings.getState();
   const { entries } = timeCard(
     real,
     { rules: holidays, auto: autoHolidays, requiredHours },
@@ -57,7 +57,7 @@ export async function exportCsv(now = new Date()): Promise<Outcome> {
   );
   const result = await saveFile(
     csvFileName(now),
-    buildCsv(entries, today, requiredHours),
+    buildCsv(entries, today, requiredHours, driving.routes),
     'text/csv',
     'Save your time card for Excel',
   );

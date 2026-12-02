@@ -16,13 +16,14 @@ export type Outcome = { ok: boolean; message: string };
  */
 export async function emailWeekSummary(anyDay: string): Promise<Outcome> {
   const {
-    weeklySummaryEmail: to,
+    weeklySummaryEmail: raw,
     holidays,
     autoHolidays,
     requiredHours,
     driving,
     name,
   } = useSettings.getState();
+  const to = raw.trim();
   if (!looksLikeEmail(to)) {
     return { ok: false, message: 'Add the email address to send it to first.' };
   }

@@ -36,12 +36,29 @@ export function watchFridayClockOut(): void {
         ),
       );
     });
+  // Each start (headless ones too) moves the 6 PM notification on to the
+  // coming Friday, so it keeps coming even if the app isn't opened all week.
+  const ready = () => {
+    start();
+    if (summaryWanted()) {
+      void quietly(
+        syncSummaryNotification(nextSummaryPlan(useEntries.getState().entries, new Date())),
+      );
+    }
+  };
   // Loading saved days isn't clocking out: only watch changes after that.
-  if (useEntries.persist.hasHydrated()) start();
+  if (useEntries.persist.hasHydrated() && useSettings.persist.hasHydrated()) ready();
   else {
-    const stop = useEntries.persist.onFinishHydration(() => {
-      stop();
-      start();
-    });
+    let left = 2;
+    const one = () => --left === 0 && ready();
+    for (const store of [useEntries, useSettings] as const) {
+      if (store.persist.hasHydrated()) one();
+      else {
+        const stop = store.persist.onFinishHydration(() => {
+          stop();
+          one();
+        });
+      }
+    }
   }
 }

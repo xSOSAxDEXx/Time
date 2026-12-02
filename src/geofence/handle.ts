@@ -7,6 +7,7 @@ import {
   afterAnswer,
   answerPatch,
   applyEvent,
+  EMPTY_GEO_STATE,
   findPrompt,
   type GeoAnswer,
   type GeoEvent,
@@ -47,13 +48,31 @@ async function loaded(...stores: Persisted[]) {
 /** Notifications are a nice-to-have here: the cards in the app always show. */
 const quietly = (p: Promise<unknown>) => p.catch(() => {});
 
+/**
+ * Events are handled one after another, so the notification calls of a
+ * quick leave-then-return can't land out of order.
+ */
+let queue: Promise<void> = Promise.resolve();
+
 /** Handles one arrive/leave from the phone: works out the question and sends it. */
-export async function handleGeoEvent(event: GeoEvent): Promise<void> {
+export function handleGeoEvent(event: GeoEvent): Promise<void> {
+  queue = queue.then(() => handleOne(event)).catch(() => {});
+  return queue;
+}
+
+async function handleOne(event: GeoEvent): Promise<void> {
   await loaded(useEntries, useGeo, useSettings);
-  if (!useSettings.getState().geofencing) return;
+  const settings = useSettings.getState();
+  if (!settings.geofencing) return;
   const geo = useGeo.getState();
-  const usualBreak = minutesToHours(useSettings.getState().usualBreakMinutes);
-  const result = applyEvent(geo, event, useEntries.getState().entries, usualBreak);
+  // A place removed from Locations never sends its exit; forget it, or it
+  // would look like we're still inside somewhere and hide every departure.
+  const known = new Set(
+    settings.places.filter((p) => settings.locations.includes(p.location)).map((p) => p.location),
+  );
+  const inside = Object.fromEntries(Object.entries(geo.inside).filter(([k]) => known.has(k)));
+  const usualBreak = minutesToHours(settings.usualBreakMinutes);
+  const result = applyEvent({ ...geo, inside }, event, useEntries.getState().entries, usualBreak);
   geo.set(result.state);
   if (result.cancelClockOut) await quietly(cancelClockOutNotification());
   if (result.cancelPromptId) await quietly(cancelPromptNotification(result.cancelPromptId));
@@ -81,4 +100,17 @@ export async function answerGeoPrompt(id: string, answer: GeoAnswer, now = Date.
   // Back from the trip: its "Clock out?" (if still showing) is settled too.
   if (prompt.kind === 'break' || prompt.kind === 'travel')
     await quietly(cancelClockOutNotification());
+}
+
+/**
+ * Turning arrive and leave off: forgets where we are and takes back every
+ * question, so nothing is asked while it's off or right after turning it on.
+ */
+export async function resetGeo(): Promise<void> {
+  await loaded(useGeo);
+  const geo = useGeo.getState();
+  const ids = geo.prompts.map((p) => p.id);
+  geo.set(EMPTY_GEO_STATE);
+  await quietly(cancelClockOutNotification());
+  await Promise.all(ids.map((id) => quietly(cancelPromptNotification(id))));
 }

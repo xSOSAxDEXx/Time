@@ -246,6 +246,12 @@ export default function SettingsScreen() {
           <AppText variant="caption" tone="muted">
             Only hours worked (on site and remote) count toward overtime.
           </AppText>
+          <SwitchRow
+            label={`Salary: pay up to ${s.requiredHours} hours a day`}
+            description={`Each day pays the hours you worked, up to your ${s.requiredHours} required hours. Paid time off counts toward them. Longer days show the extra as not paid.`}
+            value={s.salaryDailyCap}
+            onChange={(salaryDailyCap) => update({ salaryDailyCap })}
+          />
           {s.timeOffTypes.map((t) => {
             const rate = s.timeOffPay[t] ?? 1;
             const label = PAY_RATES.find(([r]) => r === rate)?.[1] ?? `${rate}× pay`;

@@ -64,11 +64,18 @@ export async function notifySummaryNow(monday: string): Promise<void> {
   });
 }
 
+/** Taps already handled, so the one that started the app isn't handled twice. */
+const handled = new Set<string>();
+
 /** Calls `open` with the week when the summary notification is tapped. */
 export function onSummaryTapped(open: (monday: string) => void): () => void {
   const handle = (r: Notifications.NotificationResponse | null) => {
     const data = r?.notification.request.content.data;
     if (data?.kind !== SUMMARY_KIND || typeof data.monday !== 'string') return;
+    // Both the start-up check and the listener can report the same tap.
+    const key = `${r!.notification.request.identifier}@${r!.notification.date}`;
+    if (handled.has(key)) return;
+    handled.add(key);
     // Handled once: the app shouldn't open the email again the next time it starts.
     Notifications.clearLastNotificationResponse();
     open(data.monday);

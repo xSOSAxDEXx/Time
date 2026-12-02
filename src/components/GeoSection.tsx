@@ -12,6 +12,7 @@ import {
 import { circleForOutline, distanceMeters, insideOutline, type LatLng } from '@/geofence/outline';
 import { openAppSettings, requestPermission } from '@/notifications/scheduler';
 import { useReminderState } from '@/notifications/useReminder';
+import { resetGeo } from '@/geofence/handle';
 import { useGeo } from '@/store/geo';
 import { useSettings } from '@/store/settings';
 import { clockTimeOf, clockToHours, formatClock } from '@/timecard/dates';
@@ -67,7 +68,10 @@ export function GeoSection() {
 
   const turnOn = async (on: boolean) => {
     setError(null);
-    if (!on) return update({ geofencing: false });
+    if (!on) {
+      update({ geofencing: false });
+      return void resetGeo();
+    }
     const got = await requestLocationAccess();
     setAccess(got);
     if (got === 'denied' || got === 'undetermined') {

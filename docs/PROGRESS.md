@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 4 Nov 2026 (user guide and architecture doc)._
+_Last updated: 2 Dec 2026 (salary daily cap, code review fixes)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,35 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## Salary cap and code review fixes (2 Dec 2026)
+
+- **Salary option** (owner request): Settings → Pay → "Salary: pay up to N
+  hours a day". Pays hours worked up to the required hours each day; paid
+  time off counts toward them. Hours over the cap show as "over the daily
+  cap (not paid)" in the pay breakdown. Off by default.
+- A full code review found these, now fixed and tested:
+  - **Left open overnight after leaving:** the next morning's arrival asked
+    "Were you on a break?" (a 15-hour break) instead of "Clock in?". The
+    16-hour rule now applies there too, and the old "Clock out?" card goes
+    away after that.
+  - A replaced "Clock in?" notification stayed and did nothing when tapped;
+    it's now taken back.
+  - Every app start re-asked "Clock in?" while at a place (Android re-sends
+    "arrived" when the circles are registered). Ignored the same day now.
+  - A place removed from Locations while inside it hid every later
+    departure. Turning arrive and leave off now forgets where you are and
+    takes back its questions; the cards hide while it's off.
+  - A GPS blip back at a place lost the "Clock out?" notification.
+  - A break from arrive and leave could store a minute different from its
+    logged time (so removing it left a minute behind).
+  - The clock-out reminder counted yesterday's forgotten shift as open.
+  - The Friday 6 PM summary only moved on to next week when the app was
+    opened; now every start (including headless ones) does it. A tap that
+    started the app can't open the email twice.
+  - Restoring an HTML-page file no longer resets the theme; a holiday rule
+    for a "5th" week is no longer accepted (it showed "undefined").
+  - The CSV's Drives column shows route miles, not only typed ones.
 
 ## Missed clock out swallowed the next arrival (2 Dec 2026, phone test)
 

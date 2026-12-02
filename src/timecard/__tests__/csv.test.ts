@@ -63,4 +63,16 @@ describe('CSV export', () => {
     expect(buildCsv({}, '2030-01-09', 8)).toBe('﻿' + CSV_COLUMNS.join(',') + '\r\n');
     expect(csvFileName(new Date(2030, 0, 9))).toBe('punchd-2030-01-09.csv');
   });
+
+  it('lists a drive with the miles saved for its route', () => {
+    const e = {
+      ...emptyEntry('2030-01-09'),
+      start: '08:00',
+      trips: [{ from: 'Depot', to: 'Yard' }],
+    };
+    const csv = buildCsv({ '2030-01-09': e }, '2030-01-09', 8, [
+      { from: 'Yard', to: 'Depot', miles: 12.25 },
+    ]);
+    expect(csv).toContain('Depot → Yard (12.3 mi)');
+  });
 });

@@ -9,6 +9,10 @@
  *   pay for each day as the whole week does.
  * - Time off is paid per type: not paid, regular or 1.5× (Settings). Types
  *   not listed, or none, are paid at the regular rate.
+ * - Salary cap (owner request, 2 Dec 2026): with `dailyCapHours` set (the
+ *   required hours), each day pays at most that many hours. Paid time off
+ *   counts toward it; hours past it are shown as not paid. Weekly overtime
+ *   still applies to the hours that are paid.
  */
 import { dayParts, entryFor } from './calc';
 import { addDays, formatHours, mondayOf, weekDates } from './dates';
@@ -19,11 +23,15 @@ export type PayRule = {
   hourlyRate: number | null;
   overtime: { kind: 'none' } | { kind: 'weekly'; thresholdHours: number; multiplier: number };
   timeOffPay: Record<string, number>;
+  /** Salary: pay at most this many hours a day (null or missing: no cap). */
+  dailyCapHours?: number | null;
 };
 
 export type Pay = {
   regularHours: number;
   overtimeHours: number;
+  /** Hours past the daily salary cap, not paid. */
+  unpaidHours: number;
   /** Paid time off hours (types not paid are left out). */
   paidTimeOffHours: number;
   regularPay: number;
@@ -35,6 +43,7 @@ export type Pay = {
 const ZERO: Pay = {
   regularHours: 0,
   overtimeHours: 0,
+  unpaidHours: 0,
   paidTimeOffHours: 0,
   regularPay: 0,
   overtimePay: 0,
@@ -46,6 +55,7 @@ export function addPay(a: Pay, b: Pay): Pay {
   return {
     regularHours: a.regularHours + b.regularHours,
     overtimeHours: a.overtimeHours + b.overtimeHours,
+    unpaidHours: a.unpaidHours + b.unpaidHours,
     paidTimeOffHours: a.paidTimeOffHours + b.paidTimeOffHours,
     regularPay: a.regularPay + b.regularPay,
     overtimePay: a.overtimePay + b.overtimePay,
@@ -65,22 +75,30 @@ export function weekDayPays(entries: Entries, monday: DateKey, rule: PayRule): M
   const rate = rule.hourlyRate ?? 0;
   const threshold = rule.overtime.kind === 'weekly' ? rule.overtime.thresholdHours : Infinity;
   const multiplier = rule.overtime.kind === 'weekly' ? rule.overtime.multiplier : 1;
+  const cap = rule.dailyCapHours != null && rule.dailyCapHours > 0 ? rule.dailyCapHours : Infinity;
   let workedSoFar = 0;
   for (const date of weekDates(monday)) {
     const e = entryFor(entries, date);
     const { onSite, remote, timeOff } = dayParts(e);
+    const offRate =
+      e.timeOffType && Object.hasOwn(rule.timeOffPay, e.timeOffType)
+        ? (rule.timeOffPay[e.timeOffType] ?? 1)
+        : 1;
+    // Paid time off fills the day's cap first; the rest of the cap is for hours worked.
+    const paidTimeOffHours = offRate > 0 ? Math.min(timeOff, cap) : 0;
     const worked = onSite + remote;
-    const regularHours = Math.max(0, Math.min(worked, threshold - workedSoFar));
-    const overtimeHours = worked - regularHours;
-    workedSoFar += worked;
-    const offRate = e.timeOffType ? (rule.timeOffPay[e.timeOffType] ?? 1) : 1;
-    const paidTimeOffHours = offRate > 0 ? timeOff : 0;
+    const paidWorked = Math.min(worked, Math.max(0, cap - paidTimeOffHours));
+    const unpaidHours = worked - paidWorked + (offRate > 0 ? timeOff - paidTimeOffHours : 0);
+    const regularHours = Math.max(0, Math.min(paidWorked, threshold - workedSoFar));
+    const overtimeHours = paidWorked - regularHours;
+    workedSoFar += paidWorked;
     const regularPay = regularHours * rate;
     const overtimePay = overtimeHours * rate * multiplier;
-    const timeOffPay = timeOff * rate * offRate;
+    const timeOffPay = paidTimeOffHours * rate * offRate;
     out.set(date, {
       regularHours,
       overtimeHours,
+      unpaidHours,
       paidTimeOffHours,
       regularPay,
       overtimePay,
@@ -122,6 +140,7 @@ export function payBreakdown(pay: Pay): string {
     `${formatHours(pay.regularHours)} h regular`,
     pay.overtimeHours ? `${formatHours(pay.overtimeHours)} h overtime` : '',
     pay.paidTimeOffHours ? `${formatHours(pay.paidTimeOffHours)} h paid time off` : '',
+    pay.unpaidHours ? `${formatHours(pay.unpaidHours)} h over the daily cap (not paid)` : '',
   ]
     .filter(Boolean)
     .join(' · ');

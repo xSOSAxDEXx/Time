@@ -8,6 +8,8 @@
 import { formatBreak } from './breaks';
 import { allWeeks, entryFor, minClockOut, totalWorked } from './calc';
 import { clockToHours, DAY_NAMES, formatClock, formatHours, toKey, weekDates } from './dates';
+import { tripMiles } from './money';
+import type { Route } from '@/store/settings';
 import { isEmptyEntry, type DateKey, type Entries, type Entry } from './types';
 
 export const CSV_COLUMNS = [
@@ -47,13 +49,17 @@ const clock = (t: string) => (t ? formatClock(clockToHours(t) ?? 0) : '');
 const hours = (h: number) => (h ? formatHours(h) : '');
 const minutes = (h: number) => (h ? String(Math.round(h * 60)) : '');
 
-function drives(e: Entry): string {
+/** Each drive, with its miles typed for it or saved for the route. */
+function drives(e: Entry, routes: Route[]): string {
   return (e.trips ?? [])
-    .map((t) => `${t.from} → ${t.to}${t.miles != null ? ` (${t.miles} mi)` : ''}`)
+    .map((t) => {
+      const m = tripMiles(t, routes);
+      return `${t.from} → ${t.to}${m != null ? ` (${Math.round(m * 10) / 10} mi)` : ''}`;
+    })
     .join('; ');
 }
 
-function dayRow(e: Entry, dayName: string, requiredHours: number): string[] {
+function dayRow(e: Entry, dayName: string, requiredHours: number, routes: Route[]): string[] {
   const min = minClockOut(e, requiredHours);
   return [
     e.date,
@@ -70,7 +76,7 @@ function dayRow(e: Entry, dayName: string, requiredHours: number): string[] {
     isEmptyEntry(e) ? '' : formatHours(totalWorked(e)),
     min != null ? formatClock(min) : '',
     e.travel,
-    text(drives(e)),
+    text(drives(e, routes)),
     text(e.location),
     text(e.comment),
   ];
@@ -80,11 +86,18 @@ function dayRow(e: Entry, dayName: string, requiredHours: number): string[] {
  * The CSV text, with a byte-order mark and Windows line endings so Excel
  * reads it as UTF-8. `entries` should include counted company holidays.
  */
-export function buildCsv(entries: Entries, today: DateKey, requiredHours: number): string {
+export function buildCsv(
+  entries: Entries,
+  today: DateKey,
+  requiredHours: number,
+  routes: Route[] = [],
+): string {
   const lines = [CSV_COLUMNS.join(',')];
   for (const week of allWeeks(entries, today)) {
     const days = weekDates(week.monday).map((date) => entryFor(entries, date));
-    days.forEach((e, i) => lines.push(dayRow(e, DAY_NAMES[i], requiredHours).map(cell).join(',')));
+    days.forEach((e, i) =>
+      lines.push(dayRow(e, DAY_NAMES[i], requiredHours, routes).map(cell).join(',')),
+    );
     const sum = (f: (e: Entry) => number) => days.reduce((n, e) => n + f(e), 0);
     const total: string[] = CSV_COLUMNS.map(() => '');
     total[0] = `Week of ${week.monday}`;

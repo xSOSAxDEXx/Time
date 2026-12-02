@@ -16,7 +16,7 @@
 import { addBreak, DEFAULT_USUAL_BREAK_START, usualBreakTime } from '@/timecard/breaks';
 import { isInProgress } from '@/timecard/calc';
 import { clockOutDate } from '@/timecard/clock';
-import { clockTimeOf, minutesToHours, toKey } from '@/timecard/dates';
+import { clockTimeOf, toKey } from '@/timecard/dates';
 import type { ClockTime, DateKey, Entries, Entry } from '@/timecard/types';
 
 import type { LatLng } from './outline';
@@ -171,10 +171,13 @@ export function applyEvent(
         isReturn(p) && !!p.exit && arrivedAt(p) === event.place && settling(p, event.at),
     );
     if (blip?.exit) {
+      // The return took back the "Clock out?" notification: send it again.
+      const open = shiftAt(entries, event.at)?.date === blip.exit.date;
       return {
         state: { inside, pendingExit: blip.exit, prompts: prompts.filter((p) => p !== blip) },
         ...none,
         cancelPromptId: blip.id,
+        scheduleClockOut: open && !blip.exit.answered ? blip.exit : null,
       };
     }
     const shift = shiftAt(entries, event.at);
@@ -190,6 +193,12 @@ export function applyEvent(
   // Arriving.
   const before = state.inside[event.place];
   if (before != null && event.at - before < DUPLICATE_ENTER_MS) return { state, ...none };
+  // Still inside since earlier today with no exit between: Android re-sends
+  // "arrived" each time the circles are registered (every app start), so
+  // asking again would repeat a question already answered or dismissed.
+  if (before != null && toKey(new Date(before)) === toKey(new Date(event.at))) {
+    return { state, ...none };
+  }
   const inside = { ...state.inside, [event.place]: event.at };
   const pe = state.pendingExit;
   const base = { inside, pendingExit: null, prompts };
@@ -199,7 +208,8 @@ export function applyEvent(
     const away = event.at - pe.at;
     if (away <= MIN_ABSENCE_MS) return { state: base, ...none, cancelClockOut };
     const e = entries[pe.date];
-    const stillOpen = !!e && isInProgress(e);
+    // Yesterday's shift left open past 16 hours is a missed clock out, not a break.
+    const stillOpen = !!e && shiftAt(entries, event.at)?.date === pe.date;
     const clockedOut = !!e && !!e.end && e.end === clockTimeOf(new Date(pe.at));
     // After clocking out, coming back counts as a return (to undo it) only
     // the same day. The next morning it's a new day: "Clock in?".
@@ -253,12 +263,14 @@ export function applyEvent(
     place: event.place,
     at: event.at,
   };
+  const replaced = prompts.find((p) => p.kind === 'clockIn');
   return {
-    // One "Clock in?" at a time: the latest arrival replaces an older one.
+    // One "Clock in?" at a time: the latest arrival replaces an older one,
+    // and its notification goes too (tapping it would do nothing).
     state: { ...base, prompts: [...prompts.filter((p) => p.kind !== 'clockIn'), prompt] },
     notify: prompt,
     notifyAt: null,
-    cancelPromptId: null,
+    cancelPromptId: replaced?.id ?? null,
     scheduleClockOut: null,
     cancelClockOut,
   };
@@ -269,6 +281,8 @@ export function clockOutPrompt(state: GeoState, entries: Entries, now: number): 
   const pe = state.pendingExit;
   if (!pe || pe.answered || now - pe.at <= MIN_ABSENCE_MS) return null;
   if (!openShift(entries, pe.date)) return null;
+  // Not once the shift is past the long-shift limit (a missed clock out).
+  if (shiftAt(entries, now)?.date !== pe.date) return null;
   return { id: `clockOut-${pe.at}`, kind: 'clockOut', date: pe.date, place: pe.place, at: pe.at };
 }
 
@@ -288,15 +302,15 @@ export function stillValid(p: GeoPrompt, entries: Entries): boolean {
 
 /** The questions to show now, oldest first. */
 export function visiblePrompts(state: GeoState, entries: Entries, now: number): GeoPrompt[] {
-  const out = fresh(state.prompts, now).filter((p) => stillValid(p, entries) && !settling(p, now));
-  const out2 = clockOutPrompt(state, entries, now);
-  return (out2 ? [...out, out2] : out).sort((a, b) => promptTime(a) - promptTime(b));
+  const asked = fresh(state.prompts, now).filter(
+    (p) => stillValid(p, entries) && !settling(p, now),
+  );
+  const out = clockOutPrompt(state, entries, now);
+  return (out ? [...asked, out] : asked).sort((a, b) => promptTime(a) - promptTime(b));
 }
 
 /** How a question can be answered. */
 export type GeoAnswer = 'yes' | 'break' | 'extra' | 'worked' | 'dismiss';
-
-const minutesBetween = (from: number, to: number) => Math.round((to - from) / 60_000);
 
 /**
  * The change an answer makes to the day, or null for none. `entries` is the
@@ -325,7 +339,6 @@ export function answerPatch(
     case 'travel': {
       if (!e) return null;
       const reopen = p.clockedOut ? { end: '', clockOutPlace: undefined } : {};
-      const away = minutesToHours(minutesBetween(p.from, p.to));
       // A drive is recorded as a trip either way, for miles and gas (§3.13).
       const trip =
         p.kind === 'travel' && (answer === 'worked' || answer === 'break' || answer === 'extra')
@@ -336,17 +349,14 @@ export function answerPatch(
         start: clockTimeOf(new Date(p.from)),
         end: clockTimeOf(new Date(p.to)),
       };
-      const withAway = (day: Entry) => ({
-        breaks: [...(day.breaks ?? []), awayTime].sort((a, b) => a.start.localeCompare(b.start)),
-        breakHours: day.breakHours + away,
-      });
-      if (answer === 'break') return { ...reopen, ...trip, ...withAway(e) };
+      // Its length comes from the logged times, so removing it later takes off the same.
+      if (answer === 'break') return { ...reopen, ...trip, ...addBreak(e, awayTime) };
       // On top of the usual break (only while no other break is logged),
       // which is logged at its usual time.
       if (answer === 'extra') {
         const usual = p.kind === 'break' && !e.breakHours ? (p.usualHours ?? 0) : 0;
         const day = usual ? { ...e, ...addBreak(e, usualBreakTime(usualStart, usual * 60)) } : e;
-        return { ...reopen, ...trip, ...withAway(day), breakHours: e.breakHours + usual + away };
+        return { ...reopen, ...trip, ...addBreak(day, awayTime) };
       }
       if (answer === 'worked')
         return { ...reopen, ...trip, ...(p.kind === 'travel' ? { travel: 'Yes' as const } : {}) };

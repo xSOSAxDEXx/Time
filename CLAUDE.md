@@ -269,6 +269,9 @@ Owner-approved additions (formula review, 2 Nov 2026):
   pay; Unpaid not paid.
 - Only **hours worked** (on site + remote) count toward the overtime
   threshold.
+- **Salary: pay up to the required hours a day** (owner request, 2 Dec
+  2026; off by default): hours worked past the required hours aren't paid;
+  paid time off counts toward them.
 - Show estimated pay in the week footer, the All weeks list, and the chart
   range summary.
 - Always labelled **"Estimated pay"**, with a note that it's before taxes

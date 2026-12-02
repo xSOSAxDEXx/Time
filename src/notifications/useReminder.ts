@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import { useHydrated } from '@/hooks/useHydrated';
+import { useNow } from '@/hooks/useNow';
 import { useToday } from '@/hooks/useToday';
 import { useEntries } from '@/store/entries';
 import { useSettings } from '@/store/settings';
@@ -36,15 +37,23 @@ export function useReminderPlan(): ReminderPlan | null {
   const requiredHours = useSettings((s) => s.requiredHours);
   const usualBreakMinutes = useSettings((s) => s.usualBreakMinutes);
   const today = useToday();
+  // Rechecked now and then: yesterday's open shift stops counting after 16 hours.
+  const tick = Math.floor(useNow(60_000) / 600_000);
   return useMemo(
     () =>
-      reminderPlan(entries, today, {
-        enabled,
-        leadMinutes,
-        requiredHours,
-        usualBreakHours: minutesToHours(usualBreakMinutes),
-      }),
-    [entries, today, enabled, leadMinutes, requiredHours, usualBreakMinutes],
+      reminderPlan(
+        entries,
+        today,
+        {
+          enabled,
+          leadMinutes,
+          requiredHours,
+          usualBreakHours: minutesToHours(usualBreakMinutes),
+        },
+        new Date(),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tick re-runs it
+    [entries, today, enabled, leadMinutes, requiredHours, usualBreakMinutes, tick],
   );
 }
 

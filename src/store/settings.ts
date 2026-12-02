@@ -153,6 +153,8 @@ export type Settings = {
   /** Hourly rate for the pay estimate; null hides pay everywhere. */
   hourlyRate: number | null;
   overtime: OvertimeRule;
+  /** Salary (owner request, 2 Dec 2026): pay at most the required hours each day. */
+  salaryDailyCap: boolean;
   /**
    * Pay for each time off type, as a multiple of the regular rate: 0 = not
    * paid, 1 = regular pay, 1.5 = time and a half. Types not listed are paid
@@ -198,6 +200,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderLeadMinutes: 0,
   hourlyRate: null,
   overtime: DEFAULT_OVERTIME,
+  salaryDailyCap: false,
   timeOffPay: { PTO: 1, Floating: 1, 'Company Holiday': 1, Unpaid: 0 },
   usualBreakMinutes: 0,
   usualBreakStart: '12:00',

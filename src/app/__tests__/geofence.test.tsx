@@ -49,6 +49,21 @@ afterEach(() => {
 });
 
 describe('arrive and leave: Week screen', () => {
+  beforeEach(() => useSettings.getState().update({ geofencing: true }));
+
+  it('shows no cards while it is turned off', async () => {
+    useSettings.getState().update({ geofencing: false });
+    useGeo.getState().set({
+      ...EMPTY_GEO_STATE,
+      prompts: [
+        { id: 'clockIn-1', kind: 'clockIn', date: '2030-01-09', place: 'Main office', at: 1 },
+      ],
+    });
+    await renderRouter(routes, { initialUrl: '/' });
+    expect(await screen.findByText('This week')).toBeOnTheScreen();
+    expect(screen.queryByText(/Clock in at/)).toBeNull();
+  });
+
   it('shows waiting questions and answering logs them', async () => {
     useEntries.setState({
       entries: { '2030-01-09': { ...emptyEntry('2030-01-09'), start: '08:00' } },

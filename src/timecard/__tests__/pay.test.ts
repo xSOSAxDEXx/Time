@@ -1,4 +1,12 @@
-import { formatMoney, rangePay, showsPay, weekDayPays, weekPay, type PayRule } from '../pay';
+import {
+  formatMoney,
+  payBreakdown,
+  rangePay,
+  showsPay,
+  weekDayPays,
+  weekPay,
+  type PayRule,
+} from '../pay';
 import { emptyEntry, type Entries, type Entry } from '../types';
 
 // Made-up days and rates only (CLAUDE.md §7: no personal data in tests).
@@ -104,5 +112,46 @@ describe('showing pay', () => {
     expect(formatMoney(0)).toBe('$0.00');
     expect(formatMoney(19.999)).toBe('$20.00');
     expect(formatMoney(1234567.891)).toBe('$1,234,567.89');
+  });
+});
+
+describe('salary: pay capped at the required hours a day', () => {
+  // Made-up week (CLAUDE.md §7): Mon 10 h, Tue 6 h, Wed 4 h PTO + 6 h worked, Thu 8 h Unpaid.
+  const d = (date: string, f: Partial<Entry>): Entry => ({ ...emptyEntry(date), ...f });
+  const week = Object.fromEntries(
+    [
+      d('2030-01-07', { start: '08:00', end: '18:00' }),
+      d('2030-01-08', { start: '08:00', end: '14:00' }),
+      d('2030-01-09', { start: '08:00', end: '14:00', timeOffHours: 4, timeOffType: 'PTO' }),
+      d('2030-01-10', { timeOffHours: 8, timeOffType: 'Unpaid' }),
+    ].map((e) => [e.date, e]),
+  );
+  const capRule: PayRule = {
+    hourlyRate: 20,
+    overtime: { kind: 'weekly', thresholdHours: 40, multiplier: 1.5 },
+    timeOffPay: { PTO: 1, Unpaid: 0 },
+    dailyCapHours: 8,
+  };
+
+  it('pays at most 8 hours a day, counting paid time off first', () => {
+    const days = weekDayPays(week, '2030-01-07', capRule);
+    expect(days.get('2030-01-07')).toMatchObject({ regularHours: 8, unpaidHours: 2, total: 160 });
+    expect(days.get('2030-01-08')).toMatchObject({ regularHours: 6, unpaidHours: 0, total: 120 });
+    expect(days.get('2030-01-09')).toMatchObject({
+      paidTimeOffHours: 4,
+      regularHours: 4,
+      unpaidHours: 2,
+      total: 160,
+    });
+    expect(days.get('2030-01-10')).toMatchObject({ paidTimeOffHours: 0, total: 0 });
+    const total = weekPay(week, '2030-01-07', capRule);
+    expect(total.total).toBe(440);
+    expect(payBreakdown(total)).toBe(
+      '18.00 h regular · 4.00 h paid time off · 4.00 h over the daily cap (not paid)',
+    );
+  });
+
+  it('pays every hour without the cap', () => {
+    expect(weekPay(week, '2030-01-07', { ...capRule, dailyCapHours: null }).total).toBe(520);
   });
 });
