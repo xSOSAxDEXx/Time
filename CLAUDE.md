@@ -394,6 +394,11 @@ Settings → Finance and bills, and a **Money** tab. Needs an hourly rate.
   balance = balance + deposits − bills (spread evenly) − card purchases
   since the balance day. Left over doesn't change: bills and spending come
   off it once. Removing an account pays its bills and card from pay again.
+- **Bills on the card** (owner request, 3 Dec 2026): a bill can be paid
+  **On my card** (`Bill.card`). The card statements already have it, so it
+  counts only for days after the last statement purchase (all days with no
+  statement), and that amount comes out of the expected spending for those
+  days, so it's never counted twice.
 - **Months before the first logged day** (owner's choice, 2 Dec 2026): with
   a pay summary for that year, its gross pay is spread evenly from 1
   January to the day it runs to and pays the days before the first logged

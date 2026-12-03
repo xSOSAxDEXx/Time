@@ -583,6 +583,49 @@ describe('expected spending for days no statement covers yet', () => {
     expect(m.leftOver).toBe(1000 - 180 - 50);
   });
 
+  it('a bill on the card counts only for days no statement covers, out of the expected', () => {
+    const phone: Finance = {
+      ...DEFAULT_FINANCE,
+      ficaPct: 0,
+      bills: [{ id: 'p', name: 'Phone', amount: 60, per: 'month', card: true }],
+    };
+    // Half the month after the last statement day.
+    const m = moneyFrom(1000, phone, 1, 0, undefined, undefined, { Groceries: 100, Gas: 20 }, 0.5);
+    expect([m.bills, m.cardBills, m.expectedLess, m.expected]).toEqual([30, 30, 30, 70]);
+    expect(m.items['oncard:p']).toBe(30);
+    expect(m.items['expect:Groceries']).toBe(70);
+    expect(m.items['expect:Gas']).toBe(20);
+    expect(m.leftOver).toBe(1000 - 30 - 20 - 70);
+    // With no statement at all it counts in full, like any bill.
+    expect(moneyFrom(1000, phone).bills).toBe(60);
+    // Never below nothing: expected smaller than the bill.
+    const small = moneyFrom(1000, phone, 1, 0, undefined, undefined, { Dining: 10 }, 1);
+    expect([small.bills, small.expectedLess, small.expected]).toEqual([60, 10, 0]);
+  });
+
+  it('a year counts a card bill only after the last statement day', () => {
+    const months = yearMoney(
+      of(day('2030-01-02', { start: '09:00', end: '17:00' })),
+      2030,
+      '2030-04-27',
+      rule,
+      {
+        ...DEFAULT_FINANCE,
+        ficaPct: 0,
+        bills: [{ id: 'p', name: 'Phone', amount: 60, per: 'month', card: true }],
+      },
+      DEFAULT_DRIVING,
+      undefined,
+      undefined,
+      purchases,
+    );
+    expect(months[2].money!.bills).toBe(0);
+    expect(months[2].money!.items['oncard:p']).toBeCloseTo(60);
+    // April 13–27: 15 of 30 days.
+    expect(months[3].money!.bills).toBeCloseTo(30);
+    expect(months[3].money!.expected).toBeCloseTo((940 / 3 + 20) / 2 - 30);
+  });
+
   it('a year counts it in the month still to come on a statement', () => {
     const months = yearMoney(
       of(day('2030-01-02', { start: '09:00', end: '17:00' })),

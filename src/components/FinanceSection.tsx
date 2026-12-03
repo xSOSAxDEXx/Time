@@ -243,7 +243,12 @@ export function FinanceSection() {
         onChange={(bills) => set({ bills })}
         emptyNote="None yet. Add what you pay every month from your take-home pay."
         accounts={finance.savings}
+        cardOption
       />
+      <AppText variant="caption" tone="muted">
+        A bill you pay on your card is on your card statements already: pick On my card and
+        it&apos;s only counted for days after the last statement, so it isn&apos;t counted twice.
+      </AppText>
       {finance.savings?.length ? (
         <AppText variant="caption" tone="muted">
           Pay a bill from one of your money accounts and that account&apos;s balance goes down by

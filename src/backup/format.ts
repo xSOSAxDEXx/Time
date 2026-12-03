@@ -328,7 +328,12 @@ function readBills(v: unknown): Bill[] {
         const per = b.per === 'week' || b.per === 'month' || b.per === 'year' ? b.per : null;
         const amount = money(b.amount);
         if (!per || amount == null) return [];
-        const from = isString(b.from) && b.from ? { from: b.from.slice(0, MAX_TEXT) } : {};
+        const from =
+          b.card === true
+            ? { card: true }
+            : isString(b.from) && b.from
+              ? { from: b.from.slice(0, MAX_TEXT) }
+              : {};
         return [{ id: id(b.id, i), name: b.name.slice(0, MAX_TEXT), amount, per, ...from }];
       })
     : [];

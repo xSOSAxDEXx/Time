@@ -260,6 +260,41 @@ describe('Money tab', () => {
     expect(useSettings.getState().finance.bills[0].from).toBeUndefined();
   });
 
+  it('counts a bill on the card only for days after the last statement', async () => {
+    useSpending.setState({
+      purchases: [
+        {
+          id: 'x',
+          date: '2030-01-10',
+          amount: 40,
+          description: 'GROCER',
+          category: 'Groceries',
+          source: 'statement',
+        },
+      ],
+    });
+    await renderRouter(routes, { initialUrl: '/settings' });
+    await act(async () =>
+      fireEvent.press(
+        within(screen.getByLabelText('Rent: paid from')).getByRole('radio', {
+          name: 'On my card',
+        }),
+      ),
+    );
+    expect(useSettings.getState().finance.bills[0]).toMatchObject({ card: true });
+    expect(
+      screen.getByText(/so it's only counted for days after the last statement/),
+    ).toBeOnTheScreen();
+
+    await act(async () => router.push('/money'));
+    // Jan 7–11 counted; the statement runs to the 10th, so only the 11th: $1,000 ÷ 31.
+    expect(
+      await screen.findByLabelText(
+        'Rent: $32.26, on your card: $129.03 in your spending below, this until the next statement',
+      ),
+    ).toBeOnTheScreen();
+  });
+
   it('adds purchases by hand and from a card statement', async () => {
     await renderRouter(routes, { initialUrl: '/money' });
     await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Add or import' })));

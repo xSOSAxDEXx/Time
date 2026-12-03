@@ -27,7 +27,7 @@ const BILL_PRESETS = [
   'Other bill',
 ];
 
-const withoutFrom = ({ from: _from, ...rest }: Bill): Bill => rest;
+const withoutFrom = ({ from: _from, card: _card, ...rest }: Bill): Bill => rest;
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -37,14 +37,24 @@ type Props = {
   /** Whose bills, for screen readers when there are two lists, e.g. "Sam's". */
   whose?: string;
   emptyNote: string;
-  /** Money accounts a bill can be paid from; none shows no choice. */
+  /** Money accounts a bill can be paid from. */
   accounts?: { id: string; name: string }[];
+  /** Offer "On my card" (the card statements already count those bills). */
+  cardOption?: boolean;
 };
 
 const FROM_PAY = 'Not from an account';
+const ON_CARD = 'On my card';
 
 /** A list of bills (name, amount, how often), with one-tap presets and the monthly total. */
-export function BillsEditor({ bills, onChange, whose, emptyNote, accounts = [] }: Props) {
+export function BillsEditor({
+  bills,
+  onChange,
+  whose,
+  emptyNote,
+  accounts = [],
+  cardOption = false,
+}: Props) {
   const { colors } = useTheme();
   const card = [styles.item, { borderColor: colors.border, backgroundColor: colors.surfaceSoft }];
   const of = whose ? ` (${whose})` : '';
@@ -86,18 +96,30 @@ export function BillsEditor({ bills, onChange, whose, emptyNote, accounts = [] }
             value={PERS.find(([k]) => k === b.per)?.[1] ?? 'Monthly'}
             onChange={(l) => setBill(b.id, { per: PERS.find(([, x]) => x === l)?.[0] ?? b.per })}
           />
-          {accounts.length ? (
+          {accounts.length || cardOption ? (
             <ChoiceChips
               label={`${b.name}${of}: paid from`}
               clearable={false}
-              options={[FROM_PAY, ...accounts.map((a) => a.name)]}
-              value={accounts.find((a) => a.id === b.from)?.name ?? FROM_PAY}
+              options={[FROM_PAY, ...(cardOption ? [ON_CARD] : []), ...accounts.map((a) => a.name)]}
+              value={b.card ? ON_CARD : (accounts.find((a) => a.id === b.from)?.name ?? FROM_PAY)}
               onChange={(name) => {
                 const account = accounts.find((a) => a.name === name);
-                if (account) setBill(b.id, { from: account.id });
-                else onChange(bills.map((x) => (x.id === b.id ? withoutFrom(x) : x)));
+                const rest = withoutFrom(b);
+                const next =
+                  name === ON_CARD
+                    ? { ...rest, card: true }
+                    : account
+                      ? { ...rest, from: account.id }
+                      : rest;
+                onChange(bills.map((x) => (x.id === b.id ? next : x)));
               }}
             />
+          ) : null}
+          {b.card ? (
+            <AppText variant="caption" tone="muted">
+              Your card statements already have it, so it&apos;s only counted for days after the
+              last statement.
+            </AppText>
           ) : null}
           <Button
             variant="quiet"

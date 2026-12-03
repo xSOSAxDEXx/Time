@@ -62,6 +62,11 @@ export type Bill = {
   per: 'week' | 'month' | 'year';
   /** The money account it's paid from (owner request, 2 Dec 2026), if any. */
   from?: string;
+  /**
+   * Paid on the card (owner request, 3 Dec 2026): the card statements
+   * already have it, so it isn't counted twice. Never with `from`.
+   */
+  card?: boolean;
 };
 
 /**

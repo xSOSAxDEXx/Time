@@ -75,7 +75,10 @@ describe("Punch'd backups", () => {
             pretax: true,
           },
         ],
-        bills: [{ id: 'b1', name: 'Phone', amount: 60, per: 'month' as const, from: 's1' }],
+        bills: [
+          { id: 'b1', name: 'Phone', amount: 60, per: 'month' as const, from: 's1' },
+          { id: 'b2', name: 'Streaming', amount: 15, per: 'month' as const, card: true },
+        ],
         savings: [
           {
             id: 's1',
@@ -253,6 +256,8 @@ describe("Punch'd backups", () => {
           bills: [
             { name: 'Gym', amount: 40, per: 'day' },
             { name: 'Car', amount: 300, per: 'month', from: 5 },
+            { name: 'Gas card', amount: 20, per: 'month', from: 's1', card: true },
+            { name: 'Gym2', amount: 20, per: 'month', card: 'yes' },
           ],
         },
         driving: {
@@ -295,7 +300,12 @@ describe("Punch'd backups", () => {
       name: '',
       takeHome: 0,
       paySchedule: 'biweekly',
-      bills: [{ id: 'item-1', name: 'Car', amount: 300, per: 'month' }],
+      bills: [
+        { id: 'item-1', name: 'Car', amount: 300, per: 'month' },
+        // On the card wins over an account; anything but true isn't on the card.
+        { id: 'item-2', name: 'Gas card', amount: 20, per: 'month', card: true },
+        { id: 'item-3', name: 'Gym2', amount: 20, per: 'month' },
+      ],
     });
     expect(r.settings.driving).toEqual({
       mpg: null,

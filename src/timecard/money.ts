@@ -29,6 +29,9 @@
  *   last whole months the statements cover is counted for those days, so
  *   "left over" isn't a surprise when the next statement comes. Importing
  *   it replaces the expected amount with what was really spent.
+ * - Bills paid on the card (owner request, 3 Dec 2026): already in the
+ *   card purchases for the days a statement covers, so they only count for
+ *   the days after, and come out of the expected spending for those days.
  * - Company 401(k) match: shown apart, never part of take-home.
  * - Left over = take-home − saved (savings and investment accounts only) − bills − gas − spending (other than gas). With a partner
  *   included, their take-home is added and their bills taken off too.
@@ -167,6 +170,13 @@ export type Money = {
   /** The part of `gross` from the pay summary, for days before the first logged one. */
   summaryGross: number;
   bills: number;
+  /**
+   * The part of `bills` paid on the card: only for days no statement covers
+   * (the card purchases already count the rest).
+   */
+  cardBills: number;
+  /** Expected spending left out because the card bills cover those days. */
+  expectedLess: number;
   /** Gas taken off: the card's gas when there is any, else the estimate from miles. */
   gas: number;
   /** Gas on card statements and purchases (the Gas category). */
@@ -193,7 +203,8 @@ export type Money = {
   /** Months counted (a part month is its share), for amounts per paycheck. */
   months: number;
   /**
-   * Each line behind the totals: `ded:<id>`, `bill:<id>`, `pbill:<id>`,
+   * Each line behind the totals: `ded:<id>`, `bill:<id>` (counted),
+   * `oncard:<id>` (a card bill's part in the card purchases), `pbill:<id>`,
    * `save:<id>`, `spend:<category>` (bought) and `expect:<category>`
    * (expected, gas included), in dollars.
    */
@@ -214,6 +225,8 @@ export const NO_MONEY: Money = {
   saved: 0,
   summaryGross: 0,
   bills: 0,
+  cardBills: 0,
+  expectedLess: 0,
   gas: 0,
   cardGas: 0,
   gasEstimate: 0,
@@ -327,6 +340,8 @@ export function moneyFrom(
   spent?: SpendingTotals,
   /** Expected spending by category for days no statement covers yet. */
   expected: Record<string, number> = {},
+  /** The part of a month no statement covers, for bills paid on the card. */
+  cardShare = share,
 ): Money {
   const items: Record<string, number> = {};
   const amount = (d: Deduction) =>
@@ -369,11 +384,19 @@ export function moneyFrom(
     items[`save:${a.id}`] = into[a.id];
     if (a.saved) saved += into[a.id];
   }
+  // A bill paid on the card is in the card purchases for the days a
+  // statement covers, so it only counts for the days after.
   let bills = 0;
+  let cardBills = 0;
   for (const b of finance.bills) {
-    const n = perMonth(b.amount, b.per, 'monthly') * share;
+    const monthly = perMonth(b.amount, b.per, 'monthly');
+    const n = monthly * (b.card ? cardShare : share);
     items[`bill:${b.id}`] = n;
     bills += n;
+    if (b.card) {
+      cardBills += n;
+      items[`oncard:${b.id}`] = Math.max(0, monthly * share - n);
+    }
   }
   const withPartner = !!partner?.enabled;
   const partnerTakeHome = withPartner
@@ -395,10 +418,18 @@ export function moneyFrom(
   }
   let expectedOther = 0;
   for (const [category, n] of Object.entries(expected)) {
-    if (n <= 0) continue;
-    items[`expect:${category}`] = n;
-    if (category !== GAS) expectedOther += n;
+    if (n > 0 && category !== GAS) expectedOther += n;
   }
+  // The expected spending already includes the card bills (they're on the
+  // statements it averages), so they come out of it: spread over the
+  // categories, never below nothing.
+  const expectedLess = Math.min(cardBills, expectedOther);
+  const keep = expectedOther > 0 ? (expectedOther - expectedLess) / expectedOther : 1;
+  for (const [category, n] of Object.entries(expected)) {
+    if (n <= 0) continue;
+    items[`expect:${category}`] = category === GAS ? n : n * keep;
+  }
+  expectedOther -= expectedLess;
   const expectedGas = Math.max(0, expected[GAS] ?? 0);
   const spending = (spent?.total ?? 0) - cardGas + expectedOther;
   // Card gas (bought and expected) when there is any; else the estimate from miles.
@@ -421,6 +452,8 @@ export function moneyFrom(
     saved,
     summaryGross: 0,
     bills,
+    cardBills,
+    expectedLess,
     gas: gasOff,
     cardGas,
     gasEstimate: gas,
@@ -531,6 +564,7 @@ export function periodMoney(
 ): { money: Money; driving: DrivingTotals } {
   const pay = rangePay(entries, from, to, rule);
   const drive = drivingTotals(entries, from, to, driving);
+  const uncovered = daysNoStatement(purchases, from, to);
   const money = moneyFrom(
     pay.total + fromSummary,
     finance,
@@ -539,6 +573,7 @@ export function periodMoney(
     partner,
     spendingBetween(purchases, from, to),
     expectedBetween(expect, from, to),
+    (share * uncovered) / dayCount(from, to),
   );
   money.paidHours = pay.regularHours + pay.overtimeHours + pay.paidTimeOffHours;
   money.commuteGas = driveCosts(drive.commuteMiles, driving).gas ?? 0;
@@ -546,6 +581,17 @@ export function periodMoney(
   money.unpaidHours = pay.unpaidHours;
   money.summaryGross = fromSummary;
   return { money, driving: drive };
+}
+
+/**
+ * How many days from `from` to `to` come after the last purchase on an
+ * imported statement (all of them with no statement).
+ */
+export function daysNoStatement(purchases: Purchase[], from: DateKey, to: DateKey): number {
+  let through = '';
+  for (const p of purchases) if (p.source === 'statement' && p.date > through) through = p.date;
+  const start = through && through >= from ? addDays(through, 1) : from;
+  return start > to ? 0 : dayCount(start, to);
 }
 
 export type ExpectedSpending = {
@@ -748,8 +794,9 @@ export function accountsNow(
       summaryGrossBetween(finance.paySummary, from, today, firstLogged);
     const m = moneyFrom(gross, finance, share);
     const added = m.items[`save:${account.id}`] ?? 0;
+    // A bill on the card is paid with the card purchases, not on its own.
     const billsPaid = finance.bills
-      .filter((b) => b.from === account.id)
+      .filter((b) => b.from === account.id && !b.card)
       .reduce((sum, b) => sum + perMonth(b.amount, b.per, 'monthly') * share, 0);
     const cardPaid =
       finance.cardFrom === account.id ? spendingBetween(purchases, from, today).total : 0;

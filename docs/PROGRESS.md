@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 2 Dec 2026 (pay rate history)._
+_Last updated: 3 Dec 2026 (bills on the card)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,18 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## Bills on the card (3 Dec 2026, owner request)
+
+- The owner asked whether a recurring bill paid on the card would be
+  counted twice (once as a bill, once in the card statement). It was.
+- Each bill's **Paid from** now has **On my card** (`Bill.card`, never
+  with `from`). It's counted only for days after the last statement
+  purchase (all of them with no statement), and taken out of the expected
+  spending for those days (spread over the categories, never below 0).
+  The statement line says how much is in the spending ("on your card:
+  $X in your spending below").
+- Backups keep `card: true`; anything else isn't on the card.
 
 ## Money accounts and the whole year (2 Dec 2026, owner request)
 

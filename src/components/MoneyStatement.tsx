@@ -87,7 +87,11 @@ export function MoneyStatement({
       return {
         label: b.name,
         amount: item(`bill:${b.id}`),
-        note: from ? `paid from ${from.name}` : undefined,
+        note: b.card
+          ? cardBillNote(item(`bill:${b.id}`), item(`oncard:${b.id}`))
+          : from
+            ? `paid from ${from.name}`
+            : undefined,
       };
     }),
     ...(partner.enabled
@@ -327,6 +331,12 @@ export function MoneyStatement({
         fixLabel="Add or import"
         color={c.spending}
       />
+      {m.expectedLess > 0.004 ? (
+        <AppText variant="caption" tone="muted" style={styles.indent}>
+          Expected amounts are {formatMoney(m.expectedLess)} lower: that&apos;s your card bills,
+          counted under Bills.
+        </AppText>
+      ) : null}
 
       <View style={[styles.final, { borderColor: colors.text }]}>
         <Row
@@ -434,6 +444,13 @@ function Total({ label, amount, note }: { label: string; amount: number; note?: 
       <Row label={label} amount={amount} strong note={note} />
     </View>
   );
+}
+
+/** Where a bill paid on the card is counted: the statements, or Bills until one covers it. */
+function cardBillNote(counted: number, inSpending: number): string {
+  if (counted < 0.005) return 'on your card: counted in your spending below';
+  if (inSpending < 0.005) return 'on your card, until a statement has it';
+  return `on your card: ${formatMoney(inSpending)} in your spending below, this until the next statement`;
 }
 
 function Group({

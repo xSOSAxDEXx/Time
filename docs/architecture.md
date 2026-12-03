@@ -158,9 +158,16 @@ flowchart LR
   E --> A["accountsNow<br/>savings balances today"]
 ```
 
+A bill paid on the card (`Bill.card`) is already in the card purchases,
+so `moneyFrom` counts it only for `cardShare`, the part of the month after
+the last statement purchase (`daysNoStatement`, all of it with no
+statement); the rest goes in `items['oncard:<id>']`, and what it counts
+comes out of the expected spending (`expectedLess`, spread over the
+categories, gas left alone).
+
 `accountsNow` takes each account's balance, adds its `save:` deposits
 since the balance day and takes off the bills paid from it (`Bill.from`,
-spread evenly) and, for `finance.cardFrom`, the card purchases since.
+spread evenly; card bills are paid with the card purchases) and, for `finance.cardFrom`, the card purchases since.
 `deposits` splits take-home between accounts ($ and % first, then the
 rest); only `saved` accounts count toward `Money.saved`. Days before the
 first logged one are paid from the pay summary (`summaryGrossBetween`).
