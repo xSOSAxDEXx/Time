@@ -3,7 +3,7 @@
 Where the build is, what's been decided, and what's waiting. Read this with
 `CLAUDE.md` (the brief) at the start of a new session.
 
-_Last updated: 3 Dec 2026 (bills on the card)._
+_Last updated: 4 Dec 2026 (arrive and leave: dropped events)._
 
 ## Build order status (CLAUDE.md §6)
 
@@ -117,6 +117,25 @@ counting as days worked). All are built; see CLAUDE.md §3.2 and §3.4.
   screen readers.
 - Chart columns on a phone are as wide as the screen allows (40 px for a
   week), and the computer table keeps 40 px fields like the HTML page.
+
+## No questions on arriving or leaving for a break (4 Dec 2026, phone test)
+
+- On build 28 the owner got no "Clock in?" on arriving and nothing on
+  leaving for a break (location on, app closed both times); no card in the
+  app either when they opened it.
+- The geofence code hadn't changed since 2 Dec. Two engine bugs could
+  each make Android's dropped events lose questions:
+  - An exit was ignored unless the arrival had been seen. A dropped
+    arrival (then clocking in by hand) meant no break question all day.
+    Now leaving the shift's clock-in place (or its Location) counts.
+  - A place whose exit Android never sent stayed "inside" for good, and
+    every later departure looked like being inside an overlapping circle.
+    Now only circles that really overlap count.
+- Not explained yet: why the arrival itself gave no question. Asked the
+  owner whether they'd clocked in by hand, whether notifications and
+  battery settings changed after updating, and whether an activity log
+  of arrive-and-leave events (on the phone only) would be OK to add for
+  the next test.
 
 ## Bills on the card (3 Dec 2026, owner request)
 

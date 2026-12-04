@@ -286,6 +286,43 @@ describe('leaving and coming back', () => {
     expect(results[2].scheduleClockOut).toBeNull();
   });
 
+  it('a stale place far away does not hide leaving (its departure was dropped)', () => {
+    const places = [
+      { location: 'Main office', latitude: 40, longitude: -75, radiusMeters: 150 },
+      { location: 'Vendor', latitude: 40.1, longitude: -75, radiusMeters: 150 },
+    ];
+    // Still "inside" Vendor from yesterday: Android never sent its exit.
+    const state: GeoState = {
+      ...EMPTY_GEO_STATE,
+      inside: { Vendor: at(8) - 86_400_000, 'Main office': at(8) },
+    };
+    const r = applyEvent(state, exit('Main office', 12), working, 0, places);
+    expect(r.scheduleClockOut).toMatchObject({ place: 'Main office', date: TODAY });
+    expect(r.state.inside).toEqual({});
+    // Circles that really overlap still count as inside.
+    const near = [places[0], { ...places[1], latitude: 40.001 }];
+    expect(
+      applyEvent(state, exit('Main office', 12), working, 0, near).scheduleClockOut,
+    ).toBeNull();
+  });
+
+  it('leaving the clock-in place counts even when Android dropped the arrival', () => {
+    const clockedIn = of(day(TODAY, { start: '08:00', clockInPlace: 'Main office' }));
+    const r = applyEvent(EMPTY_GEO_STATE, exit('Main office', 12), clockedIn);
+    expect(r.scheduleClockOut).toMatchObject({ place: 'Main office', date: TODAY });
+    // Coming back asks about the break.
+    const back = applyEvent(r.state, enter('Main office', 12, 30), clockedIn);
+    expect(back.notify).toMatchObject({ kind: 'break', place: 'Main office' });
+    // The Location counts when there's no clock-in place.
+    const byHand = of(day(TODAY, { start: '08:00', location: 'Main office' }));
+    expect(
+      applyEvent(EMPTY_GEO_STATE, exit('Main office', 12), byHand).scheduleClockOut,
+    ).not.toBeNull();
+    // Other places' start-up "outside" reports are still ignored.
+    expect(applyEvent(EMPTY_GEO_STATE, exit('Vendor', 12), clockedIn).scheduleClockOut).toBeNull();
+    expect(applyEvent(EMPTY_GEO_STATE, exit('Main office', 12), {}).scheduleClockOut).toBeNull();
+  });
+
   it('old questions are dropped', () => {
     const { state } = run({}, enter('Main office', 7, 52));
     expect(visiblePrompts(state, {}, at(7, 52) + 19 * 3600_000)).toEqual([]);

@@ -208,6 +208,10 @@ sequenceDiagram
   showing a screen, so a task defined from a screen or layout is never
   found and the event is dropped. `src/geofence/__tests__/entry.test.ts`
   guards this.
+- Android drops events sometimes, so `applyEvent` doesn't trust `inside`
+  blindly: leaving the place today's shift was clocked in at (or its
+  Location) counts even with no arrival seen, and on leaving, places whose
+  circles don't overlap the one left are forgotten (a lost departure).
 - Only circles can be registered (`expo-location`). An outline becomes the
   smallest covering circle plus 30 m (`outline.ts`).
 - `useGeofencing` (mounted by the tabs layout) re-registers the circles on

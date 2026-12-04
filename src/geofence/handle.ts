@@ -72,7 +72,13 @@ async function handleOne(event: GeoEvent): Promise<void> {
   );
   const inside = Object.fromEntries(Object.entries(geo.inside).filter(([k]) => known.has(k)));
   const usualBreak = minutesToHours(settings.usualBreakMinutes);
-  const result = applyEvent({ ...geo, inside }, event, useEntries.getState().entries, usualBreak);
+  const result = applyEvent(
+    { ...geo, inside },
+    event,
+    useEntries.getState().entries,
+    usualBreak,
+    settings.places,
+  );
   geo.set(result.state);
   if (result.cancelClockOut) await quietly(cancelClockOutNotification());
   if (result.cancelPromptId) await quietly(cancelPromptNotification(result.cancelPromptId));

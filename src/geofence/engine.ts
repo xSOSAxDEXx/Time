@@ -19,7 +19,7 @@ import { clockOutDate } from '@/timecard/clock';
 import { clockTimeOf, toKey } from '@/timecard/dates';
 import type { ClockTime, DateKey, Entries, Entry } from '@/timecard/types';
 
-import type { LatLng } from './outline';
+import { distanceMeters, type LatLng } from './outline';
 
 /** A place from the Locations list with its circle on the map. */
 export type GeoPlace = {
@@ -119,6 +119,17 @@ const openShift = (entries: Entries, date: DateKey): Entry | null => {
   return e && isInProgress(e) ? e : null;
 };
 
+/**
+ * Whether two places' circles overlap. A place with no circle known is
+ * taken to overlap, so nothing is dropped on a guess.
+ */
+function overlaps(places: GeoPlace[], a: string, b: string): boolean {
+  const pa = places.find((p) => p.location === a);
+  const pb = places.find((p) => p.location === b);
+  if (!pa || !pb) return true;
+  return distanceMeters(pa, pb) < pa.radiusMeters + pb.radiusMeters;
+}
+
 /** The shift that's open at `at`, if any (today's, or last night's overnight one). */
 function shiftAt(entries: Entries, at: number): { date: DateKey; entry: Entry } | null {
   const date = clockOutDate(entries, toKey(new Date(at)), new Date(at));
@@ -148,6 +159,8 @@ export function applyEvent(
   event: GeoEvent,
   entries: Entries,
   usualBreakHours = 0,
+  /** The places with circles, to tell real overlaps from stale ones. */
+  places: GeoPlace[] = [],
 ): EventResult {
   const none = {
     notify: null,
@@ -159,10 +172,23 @@ export function applyEvent(
   const prompts = fresh(state.prompts, event.at);
 
   if (event.kind === 'exit') {
-    // Only a place we were in can be left (the phone may report "outside" on start-up).
-    if (state.inside[event.place] == null) return { state, ...none };
-    const inside = { ...state.inside };
-    delete inside[event.place];
+    // Only a place we were in can be left: the phone reports "outside" for
+    // every other circle when they're registered. But Android sometimes
+    // drops an arrival; leaving the place today's shift was clocked in at
+    // still counts then, or a clocked-in break would never be asked about.
+    if (state.inside[event.place] == null) {
+      const shift = shiftAt(entries, event.at);
+      const where = shift?.entry.clockInPlace || shift?.entry.location;
+      if (!shift || where !== event.place) return { state, ...none };
+    }
+    // Android sometimes drops a departure too, so a place far from this one
+    // can look like it's still "inside" for days. Only circles that really
+    // overlap this one can mean we haven't left.
+    const inside = Object.fromEntries(
+      Object.entries(state.inside).filter(
+        ([name]) => name !== event.place && overlaps(places, name, event.place),
+      ),
+    );
     // Still inside another overlapping circle: not really gone.
     if (Object.keys(inside).length) return { state: { ...state, inside, prompts }, ...none };
     // Back only a moment: the trip carries on, with the answers already given.

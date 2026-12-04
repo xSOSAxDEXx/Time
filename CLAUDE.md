@@ -345,6 +345,11 @@ closed; iPhone uses the web app). Off by default.
   still going for 16 hours after it started (the long-shift check). After
   that, arriving asks "Clock in?" for today, and "Clock out now" closes
   today (fixed after a phone test, 2 Dec 2026).
+- **Dropped events** (fixed after a phone test, 4 Dec 2026): Android
+  sometimes loses an arrival or a departure. Leaving the place today's
+  shift was clocked in at (or its Location) still counts with no arrival
+  seen, and a place far away that never sent its departure no longer
+  hides leaving (only circles that really overlap count as still inside).
 - A time that's already set is never overwritten. Location stays on the
   phone; only the circles are saved (and included in backups). No location
   history.
